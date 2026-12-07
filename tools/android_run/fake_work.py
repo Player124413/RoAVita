@@ -26,6 +26,20 @@ void imp_init(void) {}
 '''
 
 
+def rt_engine_externs():
+    """Funciones del juego que rt_engine.c declara extern y NO define el mismo (FN(x))."""
+    import re
+    src = open(os.path.join(REPO, "tools", "rt_engine.c")).read()
+    defined = set(re.findall(r"FN\(([0-9a-f]+)\)", src))
+    need = set()
+    for m in re.finditer(r"extern uint64_t\s+([^;]+);", src):
+        for part in m.group(1).split(","):
+            n = re.search(r"f_([0-9a-f]+)", part)
+            if n:
+                need.add(n.group(1))
+    return sorted(need - defined)
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else "work"
     out = os.path.join(REPO, out) if not os.path.isabs(out) else out
@@ -36,14 +50,19 @@ def main():
     names = sorted(ov.engine_names(os.path.join(REPO, "tools"), os.path.join(HERE, "cpp")))
     if not names:
         sys.exit("fake_work: over_list.py no encontro ninguna f_XXXX que sustituir")
+    # rt_engine.c llama directamente a funciones internas del juego (yalloc/yfree y compania).
+    # En el work/ de verdad las trae el traductor; aqui hay que inventarlas o el enlace falla
+    # con "undefined symbol: f_559c800". Se leen de rt_engine.c para no repetir la lista.
+    extra = rt_engine_externs()
     with open(os.path.join(out, "dispatch.c"), "w") as fo:
         fo.write(DISPATCH)
     with open(os.path.join(out, "t00001.c"), "w") as fo:
         fo.write('#include "x86rt.h"\n')
-        for n in names:
+        for n in list(names) + extra:
             fo.write(f"uint64_t f_{n}(uint32_t a, uint32_t b, uint32_t c) "
                      f"{{ (void)a; (void)b; (void)c; return 0; }}\n")
-    print(f"fake_work: {out}/dispatch.c + t00001.c con {len(names)} funciones del motor")
+    print(f"fake_work: {out}/dispatch.c + t00001.c con {len(names)} funciones del motor "
+          f"y {len(extra)} internas del juego que llama rt_engine.c")
 
 
 if __name__ == "__main__":
