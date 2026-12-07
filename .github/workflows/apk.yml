@@ -62,21 +62,7 @@ jobs:
 
       - name: Gradle
         working-directory: android
-        run: |
-          # El repo no guarda gradle-wrapper.jar (es un binario, no hace falta versionarlo). ubuntu-latest
-          # NO trae gradle preinstalado, asi que si no hay ni jar ni gradle se baja el distributivo y se
-          # genera el wrapper con el. La version sale de gradle-wrapper.properties (8.9; AGP 8.7.3 pide >=8.9).
-          if [ ! -f gradle/wrapper/gradle-wrapper.jar ] && ! command -v gradle >/dev/null; then
-            V=$(sed -n 's/.*gradle-\([0-9.]*\)-bin.zip.*/\1/p' gradle/wrapper/gradle-wrapper.properties)
-            echo "bajando gradle $V"
-            curl -fsSL "https://services.gradle.org/distributions/gradle-$V-bin.zip" -o /tmp/g.zip
-            unzip -q /tmp/g.zip -d /tmp
-            export PATH="/tmp/gradle-$V/bin:$PATH"
-            gradle wrapper --gradle-version "$V"
-          elif [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
-            gradle wrapper --gradle-version 8.9
-          fi
-          chmod +x gradlew
+        run: bash ../tools/android_run/env_gradle.sh
 
       - name: Ensayos nativos (rapidos, sin NDK real)
         run: python3 tools/android_run/test/run_tests.py
