@@ -57,8 +57,12 @@ jobs:
           SM=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -1)
           echo "sdkmanager: $SM"
           yes | "$SM" --licenses >/dev/null 2>&1 || true
-          "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35'
-          ls "$SDK/ndk/"
+          if ! "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35' > /tmp/sdk.log 2>&1; then
+            tail -20 /tmp/sdk.log
+            echo "::error title=sdkmanager::$(tail -3 /tmp/sdk.log | tr '\n' ' ')"
+            exit 1
+          fi
+          ls "$SDK/ndk/" || echo "::warning::el NDK no aparece en $SDK/ndk"
 
       - name: Gradle
         working-directory: android
@@ -86,7 +90,13 @@ jobs:
 
       - name: Compilar el APK
         working-directory: android
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: |
+          if ! ./gradlew --no-daemon --stacktrace assembleDebug > /tmp/b.log 2>&1; then
+            tail -40 /tmp/b.log
+            echo "::error title=Gradle assembleDebug::$(grep -E 'error:|FAILURE|What went wrong|Caused by' /tmp/b.log | head -4 | tr '\n' ' | ')"
+            exit 1
+          fi
+          tail -3 /tmp/b.log
 
       - name: Comprobar el APK
         run: |
@@ -141,8 +151,12 @@ jobs:
           SM=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -1)
           echo "sdkmanager: $SM"
           yes | "$SM" --licenses >/dev/null 2>&1 || true
-          "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35'
-          ls "$SDK/ndk/"
+          if ! "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35' > /tmp/sdk.log 2>&1; then
+            tail -20 /tmp/sdk.log
+            echo "::error title=sdkmanager::$(tail -3 /tmp/sdk.log | tr '\n' ' ')"
+            exit 1
+          fi
+          ls "$SDK/ndk/" || echo "::warning::el NDK no aparece en $SDK/ndk"
 
       # work/ es "codigo del juego" y nunca se sube. Aqui se sustituye por un dispatch.c de mentira MAS
       # las 21 f_XXXX que sustituye rt_engine.c/port_opts.c: asi CMake recorre el camino real (over_list.py,
@@ -164,8 +178,13 @@ jobs:
       - name: Compilar con motor (sin APK final)
         working-directory: android
         run: |
-          ./gradlew --no-daemon --stacktrace \
-            -PrivalsWork="$PWD/../work" :app:externalNativeBuildDebug
+          if ! ./gradlew --no-daemon --stacktrace \
+               -PrivalsWork="$PWD/../work" :app:externalNativeBuildDebug > /tmp/m.log 2>&1; then
+            tail -40 /tmp/m.log
+            echo "::error title=Compilar con motor::$(grep -E 'error:|FAILURE|What went wrong|Caused by|over_list' /tmp/m.log | head -4 | tr '\n' ' | ')"
+            exit 1
+          fi
+          tail -3 /tmp/m.log
 
       - name: Comprobar los simbolos de la libreria
         run: |
