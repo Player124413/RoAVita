@@ -62,7 +62,12 @@ jobs:
 
       - name: Gradle
         working-directory: android
-        run: bash ../tools/android_run/env_gradle.sh
+        run: |
+          if ! bash ../tools/android_run/env_gradle.sh 2>&1 | tee /tmp/g.log; then
+            # el log no siempre se puede ver: la causa va a la anotacion del run
+            echo "::error title=Gradle fallo::$(tail -3 /tmp/g.log | tr '\n' ' ')"
+            exit 1
+          fi
 
       - name: Ensayos nativos (rapidos, sin NDK real)
         run: python3 tools/android_run/test/run_tests.py
@@ -142,10 +147,11 @@ jobs:
         run: |
           echo "java: $(java -version 2>&1 | head -1)"
           echo "gradle del PATH: $(command -v gradle || echo ninguno)"
-          # env_gradle.sh deja el wrapper listo; si el runner ya lo trae, no hace nada.
-          bash ../tools/android_run/env_gradle.sh
+          if ! bash ../tools/android_run/env_gradle.sh 2>&1 | tee /tmp/g.log; then
+            echo "::error title=Gradle fallo::$(tail -3 /tmp/g.log | tr '\n' ' ')"
+            exit 1
+          fi
           chmod +x gradlew
-          ./gradlew --version
 
       - name: Compilar con motor (sin APK final)
         working-directory: android

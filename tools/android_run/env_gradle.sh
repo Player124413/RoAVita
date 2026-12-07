@@ -35,6 +35,8 @@ fi
 V=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' "$AND/gradle/wrapper/gradle-wrapper.properties")
 V=${V:-8.9}
 echo "gradle: no hay gradle; bajando $V"
+echo "gradle: (si esto falla, el runner no tiene red a services.gradle.org)"
+trap 'echo "gradle: ERROR en la linea $LINENO (codigo $?)"' ERR
 TMP=${TMPDIR:-/tmp}
 curl -fsSL "https://services.gradle.org/distributions/gradle-$V-bin.zip" -o "$TMP/gradle-$V.zip"
 mkdir -p "$TMP/gradle-dist"
