@@ -38,6 +38,8 @@ def link_app(out):
     so = os.path.join(out, "librivals_test.so")
     # -Wl,-z,max-page-size=16384 igual que en CMakeLists.txt: el .so real tiene que salir a 16 KiB
     cmd = [CC, "-O2", "-w", "-D__ANDROID__", "-shared", "-fPIC", "-Wl,-z,max-page-size=16384",
+           # el ensayo enlaza port_opts_engine.c (sustituye f_XXXX del juego): port_opts.c sin enganches
+           "-D__ANDROID_ENGINE__",
            "-I", os.path.join(REPO, "tools"),
            "-I", CPP, "-I", MOCK, os.path.join(HERE, "link_app.c"), stubs] + srcs + ["-o", so, "-lpthread", "-lm"]
     r = subprocess.run(cmd)
@@ -92,7 +94,7 @@ def over_list(out):
     if 'set(RIVALS_OVER_t00001 "f_5553410=orig_5553410")' not in txt:
         sys.exit("over_list: no renombra f_5553410\n" + r.stdout + r.stderr)
     if "f_46c8250=orig_46c8250" in txt:
-        sys.exit("over_list: los efectos que envuelve port_opts.c no se renombran")
+        sys.exit("over_list: los efectos que envuelve port_opts_engine.c no se renombran")
     if any(os.sep in l for l in txt.splitlines() if l.startswith("set(")):
         sys.exit("over_list: el fragmento lleva rutas (deberia ir por nombre de archivo)")
     if not r.returncode:  # con el juego de mentira faltan las demas: tiene que protestar
@@ -112,7 +114,7 @@ def over_list(out):
     spec.loader.exec_module(ov)
     seen = ov.engine_names(os.path.join(REPO, "tools"), CPP)
     real = set()
-    for src in ("rt_engine.c", os.path.join(CPP, "port_opts.c")):
+    for src in ("rt_engine.c", os.path.join(CPP, "port_opts_engine.c")):
         o = os.path.join(out, os.path.basename(src) + ".o")
         c = [CC, "-c", "-O2", "-w", "-D__ANDROID__", "-I", os.path.join(REPO, "tools"), "-I", CPP,
              os.path.join(REPO, "tools", src) if "/" not in src else src, "-o", o]

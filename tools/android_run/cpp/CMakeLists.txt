@@ -25,14 +25,17 @@ endif()
 # dentro. over_list.py escribe rutas ya resueltas y set_source_files_properties compara el texto tal cual.
 get_filename_component(RIVALS_GAME_DIR "${RIVALS_GAME_DIR}" ABSOLUTE)
 set(GAME_SRC)
-set(RIVALS_ENGINE_SRC)   # port_opts.c: sustituye f_560d1f0 del juego; sin juego no hay nada que sustituir
+# RIVALS_ENGINE_SRC: ficheros que definen f_XXXX de funciones del juego (las sustituyen). Solo con juego.
+set(RIVALS_ENGINE_SRC)
 if (EXISTS "${RIVALS_GAME_DIR}/dispatch.c")
     # CONFIGURE_DEPENDS: si build.sh genera mas trozos, la siguiente compilacion los coge sin tocar nada
     file(GLOB GAME_C CONFIGURE_DEPENDS "${RIVALS_GAME_DIR}/*.c")   # dispatch.c y los trozos tNNNN.c / kNNNNN.c
     list(FILTER GAME_C EXCLUDE REGEX "/dispatch\\.c$")
     set(GAME_SRC "${RIVALS_GAME_DIR}/dispatch.c" ${GAME_C})
     # rt_engine.c y port_opts.c sustituyen funciones traducidas: solo con el juego
-    set(RIVALS_ENGINE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/port_opts.c ${RIVALS_REPO}/tools/rt_engine.c)
+    set(RIVALS_ENGINE_SRC ${CMAKE_CURRENT_SOURCE_DIR}/port_opts_engine.c ${RIVALS_REPO}/tools/rt_engine.c)
+    # port_opts.c define ar_opt_init() solo si esta macro no esta puesta (la version con enganches)
+    set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/port_opts.c PROPERTIES COMPILE_DEFINITIONS __ANDROID_ENGINE__)
     message(STATUS "motor con el juego: ${RIVALS_GAME_DIR} (${GAME_C} trozos)")
 else()
     message(WARNING "sin ${RIVALS_GAME_DIR}/dispatch.c: el APK se compila SIN motor (solo Launcher)")
@@ -85,6 +88,7 @@ add_library(rivals SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/arena.c
     ${CMAKE_CURRENT_SOURCE_DIR}/mods.c
     ${CMAKE_CURRENT_SOURCE_DIR}/input.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/port_opts.c
     ${RIVALS_ENGINE_SRC}
     ${CMAKE_CURRENT_SOURCE_DIR}/com.c
     ${CMAKE_CURRENT_SOURCE_DIR}/com_tables.c
