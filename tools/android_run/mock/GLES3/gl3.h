@@ -34,7 +34,7 @@ typedef unsigned int GLbitfield; typedef struct __GLsync *GLsync;
 #define GL_TEXTURE3 0x84C3
 #define GL_RGBA 0x1908
 #define GL_RGB 0x1907
-#define GL_BGRA 0x80E1
+/* GL_BGRA no existe en GLES3 (el NDK no la define): usar 0x80E1 a mano o GL_BGRA_EXT */
 #define GL_UNSIGNED_BYTE 0x1401
 #define GL_UNSIGNED_SHORT_5_6_5 0x8363
 #define GL_UNSIGNED_SHORT_4_4_4_4 0x8033

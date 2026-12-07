@@ -385,7 +385,9 @@ void ar_gfx_tex_upload(gtex *t, uint32_t x, uint32_t y, uint32_t w, uint32_t h, 
         if (o || in_pack) { drop(t); t->page = f; return; }
     }
     if (t->w * t->h > 4096u * 4096u) { ar_log("  textura %ux%u demasiado grande\n", (unsigned)w, (unsigned)h); return; }
-    GLenum ext = t->fmt == 87 ? GL_BGRA : GL_RGBA;
+    /* GLES3 no define GL_BGRA ni GL_BGRA_EXT salvo que se incluya la extension
+       EXT_texture_format_BGRA8888; las dos valen 0x80E1. */
+    GLenum ext = t->fmt == 87 ? 0x80E1u : GL_RGBA;
     if (!t->id) {
         glGenTextures(1, &t->id); glBindTexture(GL_TEXTURE_2D, t->id);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)t->w, (GLsizei)t->h, 0, ext, GL_UNSIGNED_BYTE,
