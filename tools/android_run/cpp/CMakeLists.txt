@@ -15,8 +15,11 @@ elseif (CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
 endif()
 
 # el codigo traducido solo entra si existe: asi `gradle assembleDebug` sin work/ sigue funcionando
+# Este CMakeLists vive en <repo>/tools/android_run/cpp: la raiz del repo queda a TRES niveles
+# (cpp -> android_run -> tools -> repo). Con dos se apuntaba a <repo>/tools/work, que no existe.
+get_filename_component(RIVALS_REPO "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
 if (NOT RIVALS_GAME_DIR)
-    set(RIVALS_GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../work")
+    set(RIVALS_GAME_DIR "${RIVALS_REPO}/work")
 endif()
 # siempre normalizada: build.gradle la pasa con new File(rootDir,"../work").absolutePath, que deja el ".."
 # dentro. over_list.py escribe rutas ya resueltas y set_source_files_properties compara el texto tal cual.

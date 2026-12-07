@@ -102,6 +102,33 @@ con las paginas ligeras de un bit, texturas `.rvt`/`.rvz` y shaders `shdr/<fnv>.
 donde viven: en el telefono, en la carpeta privada de la app (`Android/data/com.roa.android/files`), no
 dentro del APK.
 
+## Compilar sin tener el juego (GitHub Actions)
+
+`.github/workflows/apk.yml` compila el APK **sin el código del juego**: los 16 módulos nativos se enlazan con
+stubs, y la app arranca como Launcher diciendo «el APK no trae el motor». Se dispara en cada push a
+`android/**` o `tools/android_run/**`, en cada pull request, o a mano (`workflow_dispatch`). Deja el APK en
+*Artifacts* como `aether-launcher-stubs`.
+
+Dos trabajos:
+
+| Trabajo | Qué hace | Qué demuestra |
+|---|---|---|
+| `apk-stubs` | Compila el APK real (igual que tú, con `work/` vacío) | Que el proyecto Gradle + CMake + NDK compilan |
+| `apk-motor` | `fake_work.py` genera un `dispatch.c` de mentira y las 21 `f_XXXX`; compila **con motor** | Que `over_list.py` y el enlace con el motor funcionan, sin tocar tu copia |
+
+`apk-motor` es el importante: recorre **el mismo camino** que tu compilación con `--datos`, pero con un
+`work/` falso. Si un día se rompe el renombrado `orig_XXXX`, ahí se ve, no cuando llevas una hora traduciendo.
+
+Detalles que el workflow resuelve y que es fácil olvidar:
+
+- **Gradle**: `ubuntu-latest` no lo trae. `tools/android_run/env_gradle.sh` genera el wrapper (o baja el
+  distributivo de `gradle-wrapper.properties`) y deja `gradlew` ejecutable.
+- **NDK**: `ndkVersion` está fijado en `app/build.gradle` (27.0.12077973); AGP lo busca en
+  `$ANDROID_HOME/ndk`.
+- **16 KiB**: después de compilar se abre el APK y se comprueba con `readelf` que cada `.so` esté alineado a
+  16 KiB (lo exige Android 15+).
+- **Icono**: el workflow corre `run_tests.py`, que falla si el manifest apunta a un `@mipmap` que no existe.
+
 ## Compilar
 
 Requiere SDK + NDK (r26+), JDK 17, gradle, python3 con numpy y Pillow, y **tu** copia de Steam.

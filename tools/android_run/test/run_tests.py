@@ -121,6 +121,73 @@ def over_list(out):
     print(f"sustituciones del motor: ok ({len(real)} funciones, renombrado por archivo como engine_over.sh)")
 
 
+def fake_work(out):
+    """fake_work.py + over_list.py: es lo que usan el workflow (sin la copia del juego) y el ensayo de enlace
+    con motor. Comprueba el dispatch.c minimo y que el fragmento de CMake sale con las 21 funciones."""
+    game = os.path.join(out, "fake_work")
+    if os.path.isdir(game):
+        import shutil
+        shutil.rmtree(game)
+    r = subprocess.run([sys.executable, os.path.join(RUN, "fake_work.py"), game],
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit("fake_work.py fallo:\n" + r.stdout + r.stderr)
+    disp = os.path.join(game, "dispatch.c")
+    if not os.path.isfile(disp):
+        sys.exit("fake_work: no creo dispatch.c")
+    txt = open(disp).read()
+    # dispatch_miss la aporta com.c: si la definiera aqui, el enlace real fallaria por duplicado
+    if "uint64_t dispatch_miss(uint32_t e" in txt or "dispatch_miss(uint32_t e, uint32_t c" in txt:
+        sys.exit("fake_work: dispatch.c define dispatch_miss (ya existe fuerte en com.c)")
+    if "xfn dispatch(" not in txt:
+        sys.exit("fake_work: dispatch.c no define dispatch()")
+    r = subprocess.run([sys.executable, os.path.join(RUN, "over_list.py"),
+                        os.path.join(REPO, "tools"), CPP, game], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit("fake_work: over_list.py fallo:\n" + r.stdout + r.stderr)
+    frag = open(os.path.join(game, "engine_over.cmake")).read()
+    if frag.count("=orig_") != 21:
+        sys.exit(f"fake_work: el fragmento esperaba 21 sustituciones, hay {frag.count('=orig_')}")
+    print("fake_work: ok (dispatch.c minimo + 21 sustituciones, listo para el ensayo de enlace)")
+
+
+def workflow(out):
+    """El workflow de GitHub Actions se equivoca facil: un YAML invalido, una ruta de CMake mal, un .jar que
+    no existe... Aqui solo lo que se puede comprobar sin red ni SDK."""
+    wf = os.path.join(REPO, ".github", "workflows", "apk.yml")
+    if not os.path.isfile(wf):
+        sys.exit("falta .github/workflows/apk.yml")
+    txt = open(wf).read()
+    try:
+        import yaml
+        d = yaml.safe_load(txt)
+    except ImportError:
+        print("workflow: PyYAML no esta; se revisa solo el texto")
+        d = None
+    if d:
+        if "apk-stubs" not in d.get("jobs", {}):
+            sys.exit("workflow: falta el trabajo apk-stubs")
+    # la ruta del CMakeLists en build.gradle tiene que existir de verdad desde android/app
+    app = os.path.join(REPO, "android", "app")
+    gradle = open(os.path.join(app, "build.gradle")).read()
+    import re
+    for m in re.findall(r"path\s+'([^']*CMakeLists\.txt)'", gradle):
+        real = os.path.normpath(os.path.join(app, m))
+        if not os.path.isfile(real):
+            sys.exit(f"build.gradle: la ruta del CMakeLists no existe: {m} -> {real}")
+    # el icono del manifest tiene que existir (o viene de make_res.py, que no corre en el workflow)
+    man = open(os.path.join(app, "src", "main", "AndroidManifest.xml")).read()
+    for m in re.findall(r'android:icon="@(mipmap|drawable)/(\w+)"', man):
+        kind, name = m
+        if kind != "mipmap":
+            continue
+        ok = any(os.path.isfile(os.path.join(app, "src", "main", "res", d, name + ".xml"))
+                 for d in ("mipmap-anydpi-v26", "mipmap-anydpi"))
+        if not ok:
+            sys.exit(f"manifest: @{kind}/{name} no existe en res/ (ni lo genera el workflow)")
+    print("workflow: ok (YAML, ruta del CMakeLists y icono del manifest)")
+
+
 def main():
     check_mocks()
     out = os.path.join(REPO, "work")
@@ -139,6 +206,8 @@ def main():
         sys.exit("fallo al compilar las pruebas")
     link_app(out)
     over_list(out)
+    fake_work(out)
+    workflow(out)
     r = subprocess.run([exe])
     sys.exit(r.returncode)
 
