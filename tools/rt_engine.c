@@ -453,3 +453,25 @@ void h2_leak(int report) {
     }
 }
 #endif
+
+/* Envoltorios del asignador del juego (yy_mm_lock/yy_free/...). En el arnes de PC y en la Vita estan en
+   tools/h2/h2.c, que en Android no se compila; rt_native.c los necesita y sin ellos el APK con juego no
+   enlazaba. Se llaman con el mismo convenio cdecl (argumentos en pila, hueco de vuelta). */
+extern uint64_t f_5553510(uint32_t, uint32_t, uint32_t), f_5554c50(uint32_t, uint32_t, uint32_t),
+    f_5558eb0(uint32_t, uint32_t, uint32_t), f_552cf70(uint32_t, uint32_t, uint32_t),
+    f_57af765(uint32_t, uint32_t, uint32_t);
+static uint32_t yc_call(xfn f, uint32_t esp, int n, const uint32_t *args) {
+    uint32_t sp = (esp - 4u * (uint32_t)n) & ~3u;
+    for (int i = 0; i < n; i++) ST32(sp + 4u * (uint32_t)i, args[i]);
+    uint64_t r = f(sp - 4, 0, 0);
+    return (uint32_t)r;
+}
+void yy_mm_lock(uint32_t sp) { yc_call(f_5553510, sp, 0, 0); }
+void yy_mm_unlock(uint32_t sp) { yc_call(f_5554c50, sp, 0, 0); }
+void yy_free(uint32_t sp, uint32_t p) { yc_call(f_5558eb0, sp, 1, &p); }
+void yy_delete(uint32_t sp, uint32_t p) { yc_call(f_552cf70, sp, 1, &p); }
+uint32_t yy_new(uint32_t sp, uint32_t n) { return yc_call(f_57af765, sp, 1, &n); }
+uint32_t yy_alloc(uint32_t sp, uint32_t n) {  /* MemoryManager::Alloc(size, archivo, linea, a cero) */
+    uint32_t a[4] = {n, D(0x5a3123cu), 0x2eb0u, 0};
+    return yc_call(f_559c640, sp, 4, a);
+}

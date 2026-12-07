@@ -23,6 +23,9 @@ uint64_t dispatch_miss(uint32_t, uint32_t, uint32_t);
 xfn dispatch(uint32_t a) { (void)a; return dispatch_miss; }
 const char *imp_name(uint32_t a) { (void)a; return 0; }
 void imp_init(void) {}
+/* dispatch.py lo genera junto a dispatch(): el port lo usa para cambiar funciones por otras (rt_text.c,
+   port_opts_engine.c). Sin esto el work/ de mentira no enlaza. */
+void dispatch_override(uint32_t a, xfn f) { (void)a; (void)f; }
 '''
 
 

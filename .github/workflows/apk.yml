@@ -104,16 +104,29 @@ jobs:
           echo "APK: $APK ($(du -h "$APK" | cut -f1))"
           echo "### APK: $(basename "$APK") $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
           unzip -l "$APK" | grep -E 'lib/|classes.dex' || true
-          command -v readelf >/dev/null || echo "::warning::no hay readelf: no se comprueba la alineacion"
-          # 16 KiB: los .so del APK tienen que estar alineados a 16 KiB (Android 15+)
           rm -rf /tmp/apkx && unzip -q "$APK" -d /tmp/apkx
-          if command -v readelf >/dev/null; then
-            for so in $(find /tmp/apkx -name '*.so'); do
-              bad=$(readelf -lW "$so" | awk '/LOAD/{print $NF}' | awk '$1<0x4000' | wc -l)
-              echo "$(basename "$so"): $([ "$bad" -eq 0 ] && echo '16 KiB ok' || echo "MAL: $bad LOAD sin 16 KiB")"
-              [ "$bad" -eq 0 ] || exit 1
-            done
+          SO=$(find /tmp/apkx -name '*.so')
+          if [ -z "$SO" ]; then echo "::error title=APK::el APK no trae ninguna libreria nativa"; exit 1; fi
+          if ! command -v readelf >/dev/null; then
+            echo "::warning::no hay readelf: no se comprueba la alineacion de 16 KiB"
+            exit 0
           fi
+          # 16 KiB: los .so tienen que estar alineados a 16 KiB (Android 15+ exige 16 KiB de pagina).
+          # Un fichero con secciones NOBITS (bss) da "NULL" en $NF: se ignoran esas lineas.
+          rc=0
+          for so in $SO; do
+            # sin strtonum (mawk no lo tiene): la alineacion es una potencia de 2, asi que basta
+            # comparar el texto en hexadecimal con relleno a la izquierda.
+            bad=$(readelf -lW "$so" 2>/dev/null | awk '
+              $1=="LOAD" && $NF ~ /^0x[0-9a-fA-F]+$/ {
+                a = tolower($NF); sub(/^0x/, "", a)
+                while (length(a) < 8) a = "0" a
+                if (a < "00004000") n++
+              } END { print n+0 }')
+            if [ "$bad" -eq 0 ]; then echo "$(basename "$so"): 16 KiB ok"
+            else echo "::error title=APK::$(basename "$so"): $bad segmento(s) LOAD con menos de 16 KiB de alineacion"; rc=1; fi
+          done
+          exit $rc
 
       - name: Guardar el APK
         uses: actions/upload-artifact@v4
