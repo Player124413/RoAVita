@@ -5,6 +5,7 @@
    cola de devolucion, no hace sondeo.
    Si el dispositivo no da audio (OpenSL no arranca), todo responde "no hay" y el juego sigue sin sonido. */
 #include <SLES/OpenSLES.h>
+#include <SLES/OpenSLES_Android.h>   /* SLAndroidSimpleBufferQueueItf, SLDataLocator_AndroidSimpleBufferQueue */
 #include <string.h>
 #include <stdlib.h>
 #include <math.h>

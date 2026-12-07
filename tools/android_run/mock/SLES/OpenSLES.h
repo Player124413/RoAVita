@@ -21,13 +21,11 @@ typedef const struct SLObjectItf_ * const *SLObjectItf;
 #define SL_DATAFORMAT_PCM 1
 #define SL_BYTEORDER_LITTLEENDIAN 2
 #define SL_PCMSAMPLEFORMAT_FIXED_16 16
-#define SL_DATALOCATOR_ANDROIDSIMPLEBUFFERQUEUE 0x800007BD
 #define SL_DATALOCATOR_OUTPUTMIX 4
 typedef struct SLDataFormat_PCM {
     SLuint32 formatType; SLuint32 numChannels; SLuint32 samplesPerSec; SLuint32 bitsPerSample;
     SLuint32 containerSize; SLuint32 channelMask; SLuint32 endianness;
 } SLDataFormat_PCM;
-typedef struct SLDataLocator_AndroidSimpleBufferQueue { SLuint32 locatorType; SLuint32 numBuffers; } SLDataLocator_AndroidSimpleBufferQueue;
 typedef struct SLDataLocator_OutputMix { SLuint32 locatorType; SLObjectItf outputMix; } SLDataLocator_OutputMix;
 typedef struct SLDataSource { void *pLocator; void *pFormat; } SLDataSource;
 typedef struct SLDataSink { void *pLocator; void *pFormat; } SLDataSink;
@@ -37,15 +35,6 @@ struct SLObjectItf_ {
     SLresult (*GetState)(SLObjectItf, SLuint32 *);
     SLresult (*GetInterface)(SLObjectItf, SLInterfaceID, void *);
     SLresult (*Destroy)(SLObjectItf);
-};
-struct SLAndroidSimpleBufferQueueItf_;
-typedef const struct SLAndroidSimpleBufferQueueItf_ * const *SLAndroidSimpleBufferQueueItf;
-typedef void (*slBufferQueueCallback)(SLAndroidSimpleBufferQueueItf, void *);
-struct SLAndroidSimpleBufferQueueItf_ {
-    SLresult (*Enqueue)(SLAndroidSimpleBufferQueueItf, const void *, SLuint32);
-    SLresult (*Clear)(SLAndroidSimpleBufferQueueItf);
-    SLresult (*GetState)(SLAndroidSimpleBufferQueueItf, SLuint32 *);
-    SLresult (*RegisterCallback)(SLAndroidSimpleBufferQueueItf, slBufferQueueCallback, void *);
 };
 struct SLPlayItf_;
 typedef const struct SLPlayItf_ * const *SLPlayItf;

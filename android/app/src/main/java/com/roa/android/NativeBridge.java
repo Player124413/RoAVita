@@ -86,7 +86,7 @@ public final class NativeBridge {
 
     /** Copia el juego desde una ruta de almacenamiento publica a la carpeta de la app (update: solo lo que falta). */
     public static String importFromStorage(String path, boolean update) {
-        return ok ? importFromStorageNative(path, update) : "el APK no trae el motor";
+        return ok ? importFromStorageNative(path, update ? 1 : 0) : "el APK no trae el motor";
     }
     private static native String importFromStorageNative(String path, int update);
 }
