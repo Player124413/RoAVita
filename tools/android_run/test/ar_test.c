@@ -12,6 +12,8 @@
 #include <signal.h>
 #include <ucontext.h>
 #include <string.h>
+#include <stdarg.h>
+#include <stdint.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <android/log.h>
@@ -185,6 +187,57 @@ static void test_text(void) {
     ar_heap_free(w);
 }
 
+/* La CRT del juego pide estas al arrancar: si falta una, no arranca (ni en Windows ni aqui).
+   Convenio de las importaciones: ARG(i) = LD32(esp + 4 + 4i), RET(n) deja g_esp. */
+#define IMPDECL(n) uint64_t imp_KERNEL32_##n(uint32_t, uint32_t, uint32_t)
+IMPDECL(GetStartupInfoW); IMPDECL(GetCommandLineW); IMPDECL(GetCommandLineA);
+IMPDECL(GetStdHandle); IMPDECL(GetEnvironmentStringsW);
+IMPDECL(MultiByteToWideChar); IMPDECL(WideCharToMultiByte); IMPDECL(GetStringTypeW);
+IMPDECL(InitializeSListHead);
+/* el "esp" y los argumentos tienen que estar en la arena: ARG(i) lee con P(), no con punteros del host */
+static uint64_t impcall(uint64_t (*f)(uint32_t, uint32_t, uint32_t), int nargs, ...) {
+    uint32_t stk = ar_heap_alloc(64, 1);
+    va_list ap; va_start(ap, nargs);
+    for (int i = 0; i < nargs; i++) ST32(stk + 4u + 4u * (uint32_t)i, va_arg(ap, uint32_t));
+    va_end(ap);
+    g_esp = 0;
+    uint64_t r = f(stk, 0, 0);
+    ar_heap_free(stk);
+    return r;
+}
+static void test_boot_imports(void) {
+    uint32_t si = ar_heap_alloc(128, 1);
+    impcall(imp_KERNEL32_GetStartupInfoW, 1, si);
+    CHECK(LD32(si) == 68);                              /* cb del STARTUPINFO */
+    /* GetCommandLineW/A: cadenas de 32 bits dentro de la arena, no direcciones del host */
+    uint32_t cw = (uint32_t)impcall(imp_KERNEL32_GetCommandLineW, 0);
+    uint32_t ca = (uint32_t)impcall(imp_KERNEL32_GetCommandLineA, 0);
+    CHECK(cw && LD16(cw) == '"');
+    CHECK(ca && LD8(ca) == '"');
+    /* GetStdHandle(-11) da un handle de consola; (-99) no */
+    CHECK((uint32_t)impcall(imp_KERNEL32_GetStdHandle, 1, (uint32_t)-11) == 0x104);
+    CHECK((uint32_t)impcall(imp_KERNEL32_GetStdHandle, 1, (uint32_t)-99) == 0xFFFFFFFFu);
+    /* MultiByteToWideChar de cp1252 a UTF-16 */
+    uint32_t src = ar_heap_alloc(16, 1), dst = ar_heap_alloc(64, 1);
+    ST8(src, 'n'); ST8(src + 1, 0xF1); ST8(src + 2, 0);     /* "nñ" en cp1252 */
+    CHECK((uint32_t)impcall(imp_KERNEL32_MultiByteToWideChar, 6, 1252, 0, src, (uint32_t)-1, dst, 32) == 3);
+    CHECK(LD16(dst) == 'n' && LD16(dst + 2) == 0xF1);
+    /* y de vuelta: a cp1252 y a UTF-8 */
+    CHECK((uint32_t)impcall(imp_KERNEL32_WideCharToMultiByte, 8, 1252, 0, dst, 2, src, 16, 0, 0) > 0);
+    CHECK(LD8(src) == 'n' && LD8(src + 1) == 0xF1);
+    CHECK((uint32_t)impcall(imp_KERNEL32_WideCharToMultiByte, 8, 65001, 0, dst, 2, src, 16, 0, 0) > 0);
+    CHECK(LD8(src) == 'n' && LD8(src + 1) == 0xC3 && LD8(src + 2) == 0xB1);   /* ñ en UTF-8 */
+    /* GetStringTypeW: 'A' es mayuscula (CT_CTYPE1) */
+    ST16(src, 'A');
+    CHECK((uint32_t)impcall(imp_KERNEL32_GetStringTypeW, 4, 1, src, 1, dst) != 0);
+    CHECK(LD16(dst) & 0x100);
+    /* listas y bloque de entorno */
+    impcall(imp_KERNEL32_InitializeSListHead, 1, dst);
+    CHECK(LD32(dst) == 0 && LD32(dst + 4) == 0);
+    CHECK((uint32_t)impcall(imp_KERNEL32_GetEnvironmentStringsW, 0) != 0);
+    ar_heap_free(si); ar_heap_free(src); ar_heap_free(dst);
+}
+
 /* stubs de la parte traducida del juego (el .c completo deriva del juego y no va en el repo) */
 uint32_t g_esp, g_dispatch_miss; double g_fpr[8]; uint32_t g_ftop, g_fsw;
 void TRAP(uint32_t a) { (void)a; }
@@ -227,6 +280,7 @@ int main(void) {
     test_heap();
     test_text();
     test_imgload();
+    test_boot_imports();
 
     /* --- VFS de mods --- */
     strcpy(g_cfg.enabled_mods, "ModB;ModA");

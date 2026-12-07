@@ -123,6 +123,10 @@ void ar_close_other(ar_handle *v) { (void)v; }
 
 /* Secciones criticas y SRW: un solo hilo de logica, no bloquean nada */
 IMP(KERNEL32, InitializeCriticalSection) { UNUSED_REGS; RET(1, 0); }
+IMP(KERNEL32, InitializeCriticalSectionAndSpinCount) {
+    UNUSED_REGS; memset(P(ARG(0)), 0, 24);   /* CRITICAL_SECTION de 32 bits */
+    RET(2, 1);
+}
 IMP(KERNEL32, EnterCriticalSection) { UNUSED_REGS; RET(1, 0); }
 IMP(KERNEL32, LeaveCriticalSection) { UNUSED_REGS; RET(1, 0); }
 IMP(KERNEL32, DeleteCriticalSection) { UNUSED_REGS; RET(1, 0); }

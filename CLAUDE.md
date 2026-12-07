@@ -16,7 +16,7 @@ Hablar en español. Estado y tareas: `docs/ROADMAP.md` (leerlo primero). Cifras:
 
 ## Android
 - La capa nativa esta en `tools/android_run/cpp/` (GLES3, OpenSL ES, D3D11 falso con `com_tables.c`, JNI en `main_jni.c`) y la app en `android/` (Aether Launcher, Java). Documento: `docs/ANDROID.md`. Vista previa de la interfaz: `docs/android_preview/index.html`.
-- Probarlo en el PC (sin NDK ni telefono): `python3 tools/android_run/test/run_tests.py` (compila `cpp/` con `-D__ANDROID__` y las cabeceras de mentira de `tools/android_run/mock/`, enlaza todo como `.so` y comprueba los simbolos JNI). Ahora: 428 comprobaciones, 0 fallos, enlace completo ok, sustituciones del motor ok.
+- Probarlo en el PC (sin NDK ni telefono): `python3 tools/android_run/test/run_tests.py` (compila `cpp/` con `-D__ANDROID__` y las cabeceras de mentira de `tools/android_run/mock/`, enlaza todo como `.so` y comprueba los simbolos JNI). Ahora: 443 comprobaciones, 0 fallos, enlace completo ok, sustituciones del motor ok.
 - Compilar el APK: `bash tools/android_run/build.sh --datos "<carpeta del juego>"`. El APK con motor lleva codigo traducido: **privado**, nunca se comparte; el `.gitignore` excluye `android/app/build`, `work/` y los recursos generados del icono.
 - Nada probado en un movil: no decir que funciona en Android sin verlo en uno. `com_tables.c` se genera con `tools/android_run/gen_com_android.py` a partir de las cabeceras de MinGW-w64 (no se guardan en el repo).
 

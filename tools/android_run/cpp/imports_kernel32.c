@@ -319,3 +319,118 @@ IMP(KERNEL32, FileTimeToSystemTime) {
     ST32(s + 16, tm.tm_hour); ST32(s + 20, tm.tm_min); ST32(s + 24, tm.tm_sec); ST32(s + 28, 0);
     RET(2, 1);
 }
+
+/* --- Arranque del proceso: startup, consola, linea de ordenes y entorno ---
+   Las cadenas van en la arena (ar_heap_alloc), no en .rodata: en arm64 el juego las lee con punteros de
+   32 bits y W32() de una direccion del host daria un numero fuera de la arena. */
+IMP(KERNEL32, GetStartupInfoW) {
+    UNUSED_REGS; FIRST("GetStartupInfoW");
+    memset(P(ARG(0)), 0, 68);   /* STARTUPINFO de 32 bits: cb = 68 */
+    ST32(ARG(0), 68);
+    RET(1, 0);
+}
+IMP(KERNEL32, GetStdHandle) {
+    UNUSED_REGS; FIRST("GetStdHandle");
+    int32_t n = (int32_t)ARG(0);   /* -10 entrada, -11 salida, -12 errores */
+    RET(1, n >= -12 && n <= -10 ? (uint32_t)(0x100 + (-10 - n) * 4) : 0xFFFFFFFFu);
+}
+IMP(KERNEL32, FreeLibrary) { UNUSED_REGS; FIRST("FreeLibrary"); RET(1, 1); }
+
+/* linea de ordenes y entorno, construidos una vez en la arena */
+static uint32_t cmd_w32, env_w32;
+static void boot_strings(void) {
+    if (cmd_w32) return;
+    static const char cmd[] = "\"RivalsofAether.exe\"";
+    uint32_t n = (uint32_t)sizeof cmd;
+    cmd_w32 = ar_heap_alloc(n * 2u, 1);          /* UTF-16LE */
+    for (uint32_t i = 0; i < n; i++) ST16(cmd_w32 + 2u * i, (uint8_t)cmd[i]);
+    env_w32 = ar_heap_alloc(4, 1);               /* bloque de entorno vacio: dos ceros */
+}
+IMP(KERNEL32, GetCommandLineA) {
+    UNUSED_REGS; FIRST("GetCommandLineA");
+    boot_strings();
+    /* la version ANSI: misma cadena, pero a 1 byte por caracter; en cp1252 ASCII es igual */
+    static uint32_t a;
+    if (!a) {
+        static const char cmd[] = "\"RivalsofAether.exe\"";
+        a = ar_heap_alloc((uint32_t)sizeof cmd, 1);
+        for (uint32_t i = 0; i < sizeof cmd; i++) ST8(a + i, (uint8_t)cmd[i]);
+    }
+    RET(0, a);
+}
+IMP(KERNEL32, GetCommandLineW) { UNUSED_REGS; FIRST("GetCommandLineW"); boot_strings(); RET(0, cmd_w32); }
+IMP(KERNEL32, GetEnvironmentStringsW) { UNUSED_REGS; FIRST("GetEnvironmentStringsW"); boot_strings(); RET(0, env_w32); }
+IMP(KERNEL32, FreeEnvironmentStringsW) { UNUSED_REGS; FIRST("FreeEnvironmentStringsW"); RET(1, 1); }
+
+/* paginas de codigos: 1252 tratado como latin-1, 65001 UTF-8 */
+static int32_t mb_wc(uint32_t cp, uint32_t src, int32_t cb, uint32_t dst, int32_t cch) {
+    const uint8_t *s = (const uint8_t *)P(src);
+    if (cb < 0) cb = (int32_t)strlen((const char *)s) + 1;
+    int32_t n = 0;
+    for (int32_t i = 0; i < cb; n++) {
+        uint32_t c = s[i++];
+        if (cp == 65001 && c >= 0xC0) {           /* UTF-8 a UTF-16 */
+            int k = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : 1;
+            c &= 0x3Fu >> k;
+            while (k-- > 0 && i < cb) c = (c << 6) | (s[i++] & 0x3Fu);
+            if (c > 0xFFFFu) c = '?';
+        }
+        if (cch) {
+            if (n >= cch) { ar_last_error = 122; return 0; }   /* ERROR_INSUFFICIENT_BUFFER */
+            ST16(dst + 2u * (uint32_t)n, c);
+        }
+    }
+    return n;
+}
+IMP(KERNEL32, MultiByteToWideChar) {
+    UNUSED_REGS; FIRST("MultiByteToWideChar");
+    RET(6, (uint32_t)mb_wc(ARG(0), ARG(2), (int32_t)ARG(3), ARG(4), (int32_t)ARG(5)));
+}
+IMP(KERNEL32, WideCharToMultiByte) {
+    UNUSED_REGS; FIRST("WideCharToMultiByte");
+    uint32_t cp = ARG(0), src = ARG(2), dst = ARG(4);
+    int32_t cch = (int32_t)ARG(3), cb = (int32_t)ARG(5);
+    const uint16_t *s = (const uint16_t *)P(src);
+    if (cch < 0) { cch = 0; while (s[cch]) cch++; cch++; }
+    int32_t n = 0;
+    for (int32_t i = 0; i < cch; i++) {
+        uint32_t c = s[i]; uint8_t tmp[3]; int k = 0;
+        if (cp == 65001 && c >= 0x80) {
+            if (c < 0x800) { tmp[k++] = (uint8_t)(0xC0 | (c >> 6)); tmp[k++] = (uint8_t)(0x80 | (c & 0x3F)); }
+            else { tmp[k++] = (uint8_t)(0xE0 | (c >> 12)); tmp[k++] = (uint8_t)(0x80 | ((c >> 6) & 0x3F)); tmp[k++] = (uint8_t)(0x80 | (c & 0x3F)); }
+        } else tmp[k++] = c < 0x100 ? (uint8_t)c : '?';
+        for (int j = 0; j < k; j++, n++) {
+            if (cb) { if (n >= cb) { ar_last_error = 122; RET(8, 0); } ST8(dst + (uint32_t)n, tmp[j]); }
+        }
+    }
+    if (ARG(7)) ST32(ARG(7), 0);
+    RET(8, (uint32_t)n);
+}
+/* GetStringTypeW(tipo, src, cch, salida): CT_CTYPE1 para ASCII/latin-1 */
+IMP(KERNEL32, GetStringTypeW) {
+    UNUSED_REGS; FIRST("GetStringTypeW");
+    const uint16_t *s = (const uint16_t *)P(ARG(1));
+    int32_t cch = (int32_t)ARG(2);
+    if (cch < 0) { cch = 0; while (s[cch]) cch++; cch++; }
+    for (int32_t i = 0; i < cch; i++) {
+        uint32_t c = s[i]; uint16_t t = 0;
+        if (c >= 'A' && c <= 'Z') t |= 0x101 | (c <= 'F' ? 0x80 : 0);
+        else if (c >= 'a' && c <= 'z') t |= 0x102 | (c <= 'f' ? 0x80 : 0);
+        else if (c >= '0' && c <= '9') t |= 0x84;
+        else if (c == ' ') t |= 0x48;
+        else if (c >= 9 && c <= 13) t |= 0x28;
+        else if (c < 32 || c == 127) t |= 0x20;
+        else if (c < 127) t |= 0x10;
+        else if (c >= 0xC0 && c != 0xD7 && c != 0xF7) t |= 0x100 | (c < 0xDF ? 1 : 2);
+        else if (c >= 0xA0) t |= 0x10;
+        ST16(ARG(3) + 2u * (uint32_t)i, t);
+    }
+    RET(4, 1);
+}
+
+/* listas enlazadas simples (SList): solo hay que dejarlas a cero */
+IMP(KERNEL32, InitializeSListHead) {
+    UNUSED_REGS; FIRST("InitializeSListHead");
+    ST32(ARG(0), 0); ST32(ARG(0) + 4, 0);
+    RET(1, 0);
+}

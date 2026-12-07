@@ -8,7 +8,7 @@ propia (**Aether Launcher**) para validar el juego, gestionar mods y disenar los
 > archivo, se abre en cualquier navegador; simula la app, el editor de controles y la partida con el HUD
 > del port).
 
-- **Estado**: capa nativa completa, probada y **enlazada entera** en el PC como `.so` (428 comprobaciones,
+- **Estado**: capa nativa completa, probada y **enlazada entera** en el PC como `.so` (443 comprobaciones,
   0 fallos; las 25 funciones JNI existen); app de Android escrita y pendiente de compilar con el NDK real;
   **nada probado aun en un movil**.
 - **Solo la copia legal de Steam** (App 383980, build 18481652). Nada derivado del juego entra en el
@@ -129,7 +129,7 @@ python3 tools/android_run/test/run_tests.py
    `test/link_app.c`) y comprueba que existen las funciones JNI que declara `NativeBridge.java`: asi un
    desajuste entre Java y C se ve aqui, no en el movil.
 3. Ejecuta `test/ar_test.c`: arena, heap, cadenas, `imgload`, VFS y prioridad de mods, Workshop, entrada y
-   short hop, tabla COM y `D3D11CreateDevice` (**428 comprobaciones**).
+   short hop, tabla COM y `D3D11CreateDevice` (**443 comprobaciones**).
 4. Prueba `over_list.py` con un juego de mentira y verifica que el renombrado a `orig_XXXX` solo toca el
    archivo de la funcion (las llamadas desde otros archivos siguen yendo al port).
 

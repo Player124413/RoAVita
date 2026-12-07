@@ -94,9 +94,10 @@ Detalles de diseño que no son obvios:
    que define la función.
 3. Ejecuta `test/ar_test.c`: arena, heap, cadenas, `imgload` (PE sintético con una reubicación HIGHLOW),
    VFS y prioridad de mods, rechazo de `..`, Workshop, rutas de guardado, entrada/auto-ocultado, short hop,
-   tabla COM, `D3D11CreateDevice`, handles y tiempos.
+   tabla COM, `D3D11CreateDevice`, handles, tiempos y las importaciones del arranque de la CRT
+   (`GetStartupInfoW`, `GetCommandLineW`, `MultiByteToWideChar`/`WideCharToMultiByte`, `GetStringTypeW`).
 
-**428 comprobaciones, 0 fallos.**
+**443 comprobaciones, 0 fallos.**
 
 ## Pendiente (honesto)
 

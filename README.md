@@ -102,7 +102,7 @@ El mismo juego traducido corre también en **Android** (arm64-v8a y armeabi-v7a)
 la posición de los controles en pantalla.
 
 - Estado: capa nativa completa, probada y **enlazada entera** en el PC (`python3
-  tools/android_run/test/run_tests.py`, 428 comprobaciones + enlace de los 15 módulos y sus símbolos JNI);
+  tools/android_run/test/run_tests.py`, 443 comprobaciones + enlace de los 15 módulos y sus símbolos JNI);
   app escrita y pendiente de compilar con el NDK; **nada probado aún en un móvil**.
 - Compilar: `bash tools/android_run/build.sh --datos "<carpeta de Rivals of Aether>"` (el APK con motor es
   privado: lleva código traducido de tu copia).
@@ -153,7 +153,7 @@ The same translated game also runs on **Android** (arm64-v8a / armeabi-v7a) thro
 **Aether Launcher** app (Steam-copy validator, priority-ordered mod manager, folder/ZIP import, on-screen
 control editor). Build with `bash tools/android_run/build.sh --datos "<Rivals of Aether folder>"`; see
 [docs/ANDROID.md](docs/ANDROID.md) (Spanish) and the interactive preview in
-[docs/android_preview/index.html](docs/android_preview/index.html). The native layer passes 428 host
+[docs/android_preview/index.html](docs/android_preview/index.html). The native layer passes 443 host
 checks; **nothing has been run on a phone yet**.
 
 ### 🤖 100 % vibecoded
