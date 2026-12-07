@@ -23,8 +23,10 @@ uint64_t dispatch_miss(uint32_t, uint32_t, uint32_t);
 xfn dispatch(uint32_t a) { (void)a; return dispatch_miss; }
 const char *imp_name(uint32_t a) { (void)a; return 0; }
 void imp_init(void) {}
-/* dispatch.py lo genera junto a dispatch(): el port lo usa para cambiar funciones por otras (rt_text.c,
-   port_opts_engine.c). Sin esto el work/ de mentira no enlaza. */
+/* dispatch.py los genera junto a dispatch(): g_dispatch_miss (la ultima direccion desconocida) y
+   dispatch_override (cambiar funciones por otras; lo usan rt_text.c y port_opts_engine.c).
+   Sin esto el work/ de mentira no enlaza. */
+X86_TLS uint32_t g_dispatch_miss;
 void dispatch_override(uint32_t a, xfn f) { (void)a; (void)f; }
 '''
 
@@ -37,7 +39,12 @@ ENGINE_FILES = ("rt_engine.c", "rt_text.c", "rt_native.c",
 
 
 def rt_engine_externs():
-    """Funciones del juego que el port declara 'extern uint64_t f_XXXX' sin definirlas (FN(x))."""
+    """Devuelve (f_XXXX del juego que el port declara sin definir, rt_XXXX de la capa nativa).
+
+    Se buscan TODAS las declaraciones 'uint64_t f_XXXX(...)' o 'extern uint64_t f_XXXX(...)', sueltas o en
+    una lista con comas (rt_native.c las tiene de las dos formas), y las macros FX(a) de port_opts_engine.c.
+    Las que el propio fichero define con FN(x) no hacen falta.
+    """
     import re
     need, defined = set(), set()
     for rel in ENGINE_FILES:
@@ -46,21 +53,19 @@ def rt_engine_externs():
             continue
         src = open(path).read()
         defined |= set(re.findall(r"FN\(([0-9a-f]+)\)", src))
-        for m in re.finditer(r"extern uint64_t\s+([^;]+);", src):
+        for m in re.finditer(r"(?:extern\s+)?uint64_t\s+([^;]+);", src):
             for part in m.group(1).split(","):
-                n = re.search(r"f_([0-9a-f]+)", part)
+                n = re.search(r"f_([0-9a-f]+)\s*\(", part)
                 if n:
                     need.add(n.group(1))
-        # FX(a) de port_opts_engine.c: extern uint64_t f_##a(...) dentro de una macro
         for m in re.finditer(r"^FX\(([0-9a-f]+)\)", src, re.M):
             need.add(m.group(1))
-    # rt_XXXX: las 43 funciones de la capa nativa (x86c.NATIVE) que dispatch.py declara para
-    # rt_native.c. No son f_XXXX, pero sin ellas el enlace con motor tampoco pasa.
+    # rt_XXXX: las 43 funciones de la capa nativa (x86c.NATIVE) que dispatch.py declara para rt_native.c
     sys.path.insert(0, os.path.join(REPO, "tools"))
     try:
         from x86c import NATIVE
         rts = ["rt_" + format(a, "x") for a in sorted(NATIVE)]
-    except Exception as e:  # sin x86c no se puede: es del repo, pero mejor fallar claro
+    except Exception as e:  # x86c es del repo; si falla, mejor decir por que
         sys.exit(f"fake_work: no se pudo leer NATIVE de tools/x86c.py: {e}")
     return sorted(need - defined), rts
 
@@ -83,14 +88,25 @@ def main():
         fo.write(DISPATCH)
     with open(os.path.join(out, "t00001.c"), "w") as fo:
         fo.write('#include "x86rt.h"\n')
-        for n in list(names) + extra:
+        for n in names:
+            fo.write(f"uint64_t f_{n}(uint32_t a, uint32_t b, uint32_t c) "
+                     f"{{ (void)a; (void)b; (void)c; return 0; }}\n")
+    # Las externas van a OTRO fichero: over_list.py renombra f_XXXX->orig_XXXX SOLO en el archivo que define
+    # la sustitucion (t00001.c); si las externas compartieran archivo, se renombrarian y el port las perderia.
+    # t00001.c se compila con -Df_XXXX=orig_XXXX (over_list.py), asi que ya define orig_XXXX de las que
+    # sustituye el port. Las externas que NO estan en esa lista van a otro fichero que no se renombra:
+    # si compartieran archivo, tambien se llamarian orig_XXXX y el port no las encontraria.
+    solo_ext = [n for n in extra if n not in names]
+    with open(os.path.join(out, "t00002_ext.c"), "w") as fo:
+        fo.write('#include "x86rt.h"\n')
+        for n in solo_ext:
             fo.write(f"uint64_t f_{n}(uint32_t a, uint32_t b, uint32_t c) "
                      f"{{ (void)a; (void)b; (void)c; return 0; }}\n")
         for n in rt_names:
             fo.write(f"uint64_t {n}(uint32_t a, uint32_t b, uint32_t c) "
                      f"{{ (void)a; (void)b; (void)c; return 0; }}\n")
     print(f"fake_work: {out}/dispatch.c + t00001.c con {len(names)} funciones del motor "
-          f", {len(extra)} internas del juego y {len(rt_names)} de la capa nativa (rt_XXXX)")
+          f", {len(solo_ext)} externas del juego y {len(rt_names)} de la capa nativa (rt_XXXX)")
 
 
 if __name__ == "__main__":
