@@ -113,11 +113,23 @@ Dos trabajos:
 
 | Trabajo | Qué hace | Qué demuestra |
 |---|---|---|
-| `apk-stubs` | Compila el APK real (igual que tú, con `work/` vacío) | Que el proyecto Gradle + CMake + NDK compilan |
-| `apk-motor` | `fake_work.py` genera un `dispatch.c` de mentira y las 21 `f_XXXX`; compila **con motor** | Que `over_list.py` y el enlace con el motor funcionan, sin tocar tu copia |
+| `apk-stubs` | Compila el APK real (igual que tú, con `work/` vacío) y guarda el APK | Que el proyecto Gradle + CMake + NDK compilan y que el Launcher arranca sin motor |
+| `apk-motor` | `fake_work.py` genera el `work/` de mentira y compila **con motor** | Que `over_list.py`, las 21 sustituciones y el enlace completo del motor funcionan |
 
 `apk-motor` es el importante: recorre **el mismo camino** que tu compilación con `--datos`, pero con un
 `work/` falso. Si un día se rompe el renombrado `orig_XXXX`, ahí se ve, no cuando llevas una hora traduciendo.
+
+El `work/` de mentira (`tools/android_run/fake_work.py`) no lleva código del juego: crea `dispatch.c`
+(con `dispatch_override`, `g_dispatch_miss`, `imp_name`/`imp_init` vacíos) y las funciones que el port
+pide por nombre, leídas de los propios ficheros del port:
+
+- las 21 `f_XXXX` que sustituye `rt_engine.c`/`port_opts_engine.c` (las que renombra `over_list.py`);
+- las `f_XXXX` que `rt_engine.c`, `rt_text.c`, `rt_native.c` y `port_opts_engine.c` declaran como externas
+  (salen 33), sin las que sólo existen en la versión de Vita (`#ifdef __vita__`);
+- las 43 `rt_XXXX` de la capa nativa (`x86c.NATIVE`).
+
+Las externas van a un fichero aparte (`t00002_ext.c`) porque `t00001.c` se compila con
+`-Df_XXXX=orig_XXXX`: si compartieran archivo, la copia "original" y la externa chocarían.
 
 Detalles que el workflow resuelve y que es fácil olvidar:
 
@@ -126,7 +138,12 @@ Detalles que el workflow resuelve y que es fácil olvidar:
 - **NDK**: `ndkVersion` está fijado en `app/build.gradle` (27.0.12077973); AGP lo busca en
   `$ANDROID_HOME/ndk`.
 - **16 KiB**: después de compilar se abre el APK y se comprueba con `readelf` que cada `.so` esté alineado a
-  16 KiB (lo exige Android 15+).
+  16 KiB (lo exige Android 15+). El flag `-Wl,-z,max-page-size=16384` va como `LINK_OPTIONS` del target:
+  `add_link_options()` sólo afecta a los targets creados **después**, y puesto detrás de `add_library()` el
+  `.so` salía a 4 KiB.
+- **Diagnóstico**: los pasos que pueden fallar publican la causa con `::error title=...` (Gradle,
+  `sdkmanager`, la compilación, los símbolos, la comprobación del APK). Los logs del runner a veces no se
+  pueden leer, pero las anotaciones del run sí.
 - **Icono**: el workflow corre `run_tests.py`, que falla si el manifest apunta a un `@mipmap` que no existe.
 
 ## Compilar

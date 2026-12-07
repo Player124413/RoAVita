@@ -7,6 +7,7 @@ Todo lo nuevo vive en unos pocos sitios y **nada derivado del juego** entra en e
 | `tools/android_run/cpp/` | La capa nativa (C; compila con el NDK y con gcc del PC) |
 | `android/` | La app (Aether Launcher + Activity del juego, Java/Gradle) |
 | `tools/android_run/` (`build.sh`, `make_res.py`, `gen_com_android.py`, `over_list.py`, `fake_work.py`, `env_gradle.sh`, `test/`, `mock/`) | Herramientas para generar y probar |
+| `tools/android_run/cpp/port_opts_engine.c`, `engine_stubs.c` | Opciones que sustituyen funciones del juego (sólo con `work/`) y sus equivalentes vacíos (sin `work/`), para que el APK de stubs enlace |
 | `.github/workflows/apk.yml` | Compila el APK con stubs en cada push, y valida el camino «con motor» |
 | `docs/ANDROID.md`, `docs/android_preview/index.html` | Documento y vista previa interactiva |
 | `README.md`, `CLAUDE.md` | Estado y reglas |
