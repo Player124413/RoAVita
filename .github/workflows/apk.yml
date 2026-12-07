@@ -201,10 +201,14 @@ jobs:
 
       - name: Comprobar los simbolos de la libreria
         run: |
-          SO=$(find android/app/.cxx -name 'librivals.so' | head -1)
+          # el .so queda en .cxx/ (intermedio) y tambien dentro del APK: se buscan los dos sitios
+          SO=$(find android/app/.cxx android/app/build -name 'librivals.so' 2>/dev/null | head -1)
+          if [ -z "$SO" ]; then
+            echo "::error title=Simbolos::no se encontro librivals.so ni en .cxx ni en build/"
+            exit 1
+          fi
           echo "librivals.so: $SO ($(du -h "$SO" | cut -f1))"
-          test -n "$SO" || { echo "no se genero librivals.so"; exit 1; }
           n=$(nm -D --defined-only "$SO" | grep -c ' T orig_')
           echo "simbolos orig_ (sustituciones del motor aplicadas): $n"
-          [ "$n" -ge 21 ] || { echo "faltan sustituciones: se esperaban 21"; exit 1; }
+          [ "$n" -ge 21 ] || { echo "::error title=Simbolos::solo $n sustituciones orig_ (se esperaban 21+)"; exit 1; }
           echo "### Motor: $n sustituciones aplicadas, librivals.so $(du -h "$SO" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
