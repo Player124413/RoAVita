@@ -34,6 +34,14 @@ void dispatch_override(uint32_t a, xfn f) { (void)a; (void)f; }
 # Ficheros del port que sustituyen funciones del juego: con work/ de verdad, el traductor les da
 # TODAS las f_XXXX que piden (las declaran "extern" y las usa el codigo traducido). Aqui hay que
 # inventarlas o el enlace falla con "undefined symbol: f_5672630".
+def _over_list():
+    """Carga over_list.py (el parser de sustituciones) sin depender de sys.path."""
+    spec = importlib.util.spec_from_file_location("over_list", os.path.join(HERE, "over_list.py"))
+    ov = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ov)
+    return ov
+
+
 ENGINE_FILES = ("rt_engine.c", "rt_text.c", "rt_native.c",
                 os.path.join("android_run", "cpp", "port_opts_engine.c"))
 
@@ -46,13 +54,15 @@ def rt_engine_externs():
     Las que el propio fichero define con FN(x) no hacen falta.
     """
     import re
-    need, defined = set(), set()
+    need = set()
+    # Definidas de verdad en Android: las de #ifdef __vita__ (f_559c640, f_559c800...) NO cuentan.
+    # over_list.py ya lleva la profundidad de #if/#endif; se reutiliza para no duplicar la logica.
+    defined = _over_list().engine_names(os.path.join(REPO, "tools"), os.path.join(HERE, "cpp"))
     for rel in ENGINE_FILES:
         path = os.path.join(REPO, "tools", rel)
         if not os.path.exists(path):
             continue
         src = open(path).read()
-        defined |= set(re.findall(r"FN\(([0-9a-f]+)\)", src))
         for m in re.finditer(r"(?:extern\s+)?uint64_t\s+([^;]+);", src):
             for part in m.group(1).split(","):
                 n = re.search(r"f_([0-9a-f]+)\s*\(", part)
