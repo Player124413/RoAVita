@@ -119,7 +119,7 @@ add_library(rivals SHARED
 # Por defecto, ../../work junto a tools/ (asi lo deja tools/android_run/build.sh).
 target_include_directories(rivals PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../.. ${RIVALS_GAME_DIR})
 # 16 KiB de pagina: desde Android 15 hay dispositivos arm64 con 16 KiB y el .so tiene que estar alineado a
-# 16 KiB o el cargador lo rechaza. El NDK lo hace por defecto en r27+; con r26 hay que pedirlo.
-# (android_page_size en el enlace: el codigo ademas alinea sus mmap a la pagina real, ver ar_arena_page()).
-add_link_options(-Wl,-z,max-page-size=16384)
+# 16 KiB o el cargador lo rechaza. OJO: add_link_options() solo afecta a los targets creados DESPUES;
+# se pone sobre el target para que no dependa del orden.
+set_target_properties(rivals PROPERTIES LINK_OPTIONS "-Wl,-z,max-page-size=16384")
 target_link_libraries(rivals log android EGL GLESv3 OpenSLES m)

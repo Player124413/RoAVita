@@ -54,7 +54,15 @@ def rt_engine_externs():
         # FX(a) de port_opts_engine.c: extern uint64_t f_##a(...) dentro de una macro
         for m in re.finditer(r"^FX\(([0-9a-f]+)\)", src, re.M):
             need.add(m.group(1))
-    return sorted(need - defined)
+    # rt_XXXX: las 43 funciones de la capa nativa (x86c.NATIVE) que dispatch.py declara para
+    # rt_native.c. No son f_XXXX, pero sin ellas el enlace con motor tampoco pasa.
+    sys.path.insert(0, os.path.join(REPO, "tools"))
+    try:
+        from x86c import NATIVE
+        rts = ["rt_" + format(a, "x") for a in sorted(NATIVE)]
+    except Exception as e:  # sin x86c no se puede: es del repo, pero mejor fallar claro
+        sys.exit(f"fake_work: no se pudo leer NATIVE de tools/x86c.py: {e}")
+    return sorted(need - defined), rts
 
 
 def main():
@@ -70,7 +78,7 @@ def main():
     # rt_engine.c llama directamente a funciones internas del juego (yalloc/yfree y compania).
     # En el work/ de verdad las trae el traductor; aqui hay que inventarlas o el enlace falla
     # con "undefined symbol: f_559c800". Se leen de rt_engine.c para no repetir la lista.
-    extra = rt_engine_externs()
+    extra, rt_names = rt_engine_externs()
     with open(os.path.join(out, "dispatch.c"), "w") as fo:
         fo.write(DISPATCH)
     with open(os.path.join(out, "t00001.c"), "w") as fo:
@@ -78,8 +86,11 @@ def main():
         for n in list(names) + extra:
             fo.write(f"uint64_t f_{n}(uint32_t a, uint32_t b, uint32_t c) "
                      f"{{ (void)a; (void)b; (void)c; return 0; }}\n")
+        for n in rt_names:
+            fo.write(f"uint64_t {n}(uint32_t a, uint32_t b, uint32_t c) "
+                     f"{{ (void)a; (void)b; (void)c; return 0; }}\n")
     print(f"fake_work: {out}/dispatch.c + t00001.c con {len(names)} funciones del motor "
-          f"y {len(extra)} internas del juego que pide el port")
+          f", {len(extra)} internas del juego y {len(rt_names)} de la capa nativa (rt_XXXX)")
 
 
 if __name__ == "__main__":
