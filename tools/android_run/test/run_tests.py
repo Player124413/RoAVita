@@ -38,7 +38,8 @@ def link_app(out):
     so = os.path.join(out, "librivals_test.so")
     # -Wl,-z,max-page-size=16384 igual que en CMakeLists.txt: el .so real tiene que salir a 16 KiB
     cmd = [CC, "-O2", "-w", "-D__ANDROID__", "-shared", "-fPIC", "-Wl,-z,max-page-size=16384",
-           # el ensayo enlaza port_opts_engine.c (sustituye f_XXXX del juego): port_opts.c sin enganches
+           # el ensayo enlaza el motor de verdad (port_opts_engine.c, rt_text.c): port_opts.c con enganches
+           # y engine_stubs.c fuera (su contenido va tras #ifndef __ANDROID_ENGINE__)
            "-D__ANDROID_ENGINE__",
            "-I", os.path.join(REPO, "tools"),
            "-I", CPP, "-I", MOCK, os.path.join(HERE, "link_app.c"), stubs] + srcs + ["-o", so, "-lpthread", "-lm"]
