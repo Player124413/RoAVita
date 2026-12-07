@@ -12,6 +12,7 @@
 #include <string.h>
 #include <errno.h>
 #include <sys/mman.h>
+#include <unistd.h>
 #include "ar.h"
 
 #define ARENA_SIZE 0x100000000ull   /* 4 GiB */
@@ -33,7 +34,8 @@ int ar_arena_init(void) {
        puntero NULL+offset (0x10, 0x100) sigue siendo invalido */
     arena_next = 0x00010000u;
     arena_lowest = 0x00010000u;
-    ar_log("arena de 32 bits en %p (4 GiB reservados, sin comprometer)\n", p);
+    ar_log("arena de 32 bits en %p (4 GiB reservados, sin comprometer, pagina %zu KiB)\n", p,
+           ar_arena_page() >> 10);
     return 0;
 #else
     arena = NULL;  /* los punteros reales ya son de 32 bits */
@@ -41,6 +43,27 @@ int ar_arena_init(void) {
     return 0;
 #endif
 }
+
+/* Tamano de pagina real del sistema. En arm64 puede ser 4, 16 (Android 15+ en algunos SoC) o 64 KiB
+   (algunos dispositivos de 64 bits). mmap exige que las direcciones esten alineadas a la pagina: usar
+   una constante de 4096 en un dispositivo de 16 KiB deja MAP_FIXED cayendo en una direccion no alineada
+   y el mapeo falla (o peor, pisa memoria ajena). Se consulta una vez. */
+size_t ar_arena_page(void) {
+    static size_t pg;
+    if (!pg) {
+#if defined(__LP64__) || defined(_LP64)
+        long v = sysconf(_SC_PAGESIZE);
+        pg = (v > 0) ? (size_t)v : 4096u;
+        if (pg < 4096u) pg = 4096u;
+        if (pg & (pg - 1)) pg = 65536u;   /* no es potencia de dos: no puede pasar, pero no arriesgamos */
+#else
+        pg = 4096u;
+#endif
+    }
+    return pg;
+}
+
+size_t ar_arena_align(size_t n, size_t a) { return a ? (n + a - 1u) & ~(a - 1u) : n; }
 
 /* Compromete [base+off, base+off+size) dentro de la arena. Devuelve el puntero del host o NULL. */
 #if defined(__LP64__) || defined(_LP64)
@@ -52,17 +75,22 @@ static void *commit(uint32_t off, uint32_t size, int prot) {
 
 void *ar_arena_mmap(uint32_t size) {
     if (!size) return NULL;
-    uint32_t sz = (size + 0xFFFFu) & ~0xFFFFu;  /* 64 KiB: con 8 KiB de paginas traslapadas no se pisa */
 #if defined(__LP64__) || defined(_LP64)
+    /* 64 KiB es multiplo de 4, 16 y 64 KiB: vale para cualquier telefono actual. La pagina real se
+       consulta igualmente (ar_arena_page) porque si algun dia hay paginas mayores esto no basta. */
+    size_t pg = ar_arena_page() > 0x10000u ? ar_arena_page() : 0x10000u;
+    if (size > 0xFFFFFFFFu - (uint32_t)pg) return NULL;   /* desbordaria un uint32_t */
+    uint32_t sz = (uint32_t)ar_arena_align((size_t)size, pg);
     if (!arena && ar_arena_init()) return NULL;
     pthread_mutex_lock(&arena_mu);
-    uint32_t off = (uint32_t)((arena_next + 0xFFFFu) & ~0xFFFFu);
+    uint32_t off = (uint32_t)ar_arena_align(arena_next, pg);
     if ((uint64_t)off + sz >= ARENA_SIZE) { pthread_mutex_unlock(&arena_mu); ar_log("arena: llena (pedia %u KiB)\n", (unsigned)(sz >> 10)); return NULL; }
     if (!commit(off, sz, PROT_READ | PROT_WRITE)) { pthread_mutex_unlock(&arena_mu); ar_log("arena: mmap fallo en %08x+%u\n", (unsigned)off, (unsigned)sz); return NULL; }
     arena_next = (size_t)off + sz;
     pthread_mutex_unlock(&arena_mu);
     return arena + off;
 #else
+    size_t sz = ar_arena_align((size_t)size, 4096u);
     void *p = mmap(NULL, sz, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     return p == MAP_FAILED ? NULL : p;
 #endif

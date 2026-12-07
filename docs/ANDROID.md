@@ -71,9 +71,12 @@ SurfaceView ──setSurface──► main_jni.c ──ANativeWindow_fromSurface
                                 └─ dispatch(entry)(): punto de entrada de la CRT traducida
 ```
 
-- **arm64-v8a**: direcciones invitadas de 32 bits dentro de una arena reservada; `P(a)` es una suma.
-  4 GiB de espacio virtual, RAM real solo lo que el juego toca (se compromete al pedir).
-- **armeabi-v7a**: los punteros del juego ya son reales; solo se sustituye el heap.
+- **arm64-v8a (64 bits)**: es la ABI principal. El juego es x86 de 32 bits, asi que sus punteros viven
+  dentro de una **arena de 4 GiB** reservada con `mmap`; `P(a)` es una suma y el proceso sigue siendo de
+  64 bits. 4 GiB de espacio virtual, RAM real solo lo que el juego toca (se compromete al pedir).
+  Funciona igual en telefono de 4, 16 o 64 KiB de pagina (ver abajo).
+- **armeabi-v7a (32 bits)**: los punteros del juego ya son reales; solo se sustituye el heap. Es la
+  variante para telefonos viejos o con poca RAM, no la principal.
 - **D3D11**: el juego cree tener un dispositivo con 71 interfaces; cada metodo es una entrada de la tabla
   `com_methods[]` que genera `gen_com_android.py` a partir de las cabeceras de MinGW-w64. `Present()` hace
   `eglSwapBuffers`.
@@ -141,6 +144,10 @@ python3 tools/android_run/test/run_tests.py
   codigo del juego.
 - **Builds fijas.** Las direcciones del codigo traducido son las de la build 18481652. Otra build avisa y
   casi seguro falla.
+- **Paginas de 16 KiB (Android 15+)**: el `.so` se enlaza con `-Wl,-z,max-page-size=16384` y todos sus
+  `LOAD` quedan alineados a 16 KiB (lo comprueba `run_tests.py` con `readelf`); ademas los `mmap` de la
+  arena se alinean a la pagina real (`ar_arena_page()`, 64 KiB como minimo, que es multiplo de 4/16/64).
+  Cuesta ~7 % de tamano del `.so`. Sin esto, un telefono con pagina de 16 KiB no carga la libreria.
 - **Sin online ni Workshop de verdad**: el Workshop se monta como carpeta local; el online queda fuera, como
   en la Vita.
 - **armeabi-v7a** compila, pero la arena no existe alli: el limite es la RAM real del telefono.

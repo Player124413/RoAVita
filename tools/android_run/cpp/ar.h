@@ -73,6 +73,8 @@ void ar_handle_free(uint32_t h);
 /* Arena de 32 bits y heap del juego (pool + bloques mmap dentro de los 4 GiB invitados) */
 int ar_arena_init(void);
 void *ar_arena_mmap(uint32_t size);            /* reserva un bloque nuevo en la arena de 32 bits */
+size_t ar_arena_page(void);                    /* tamano de pagina del sistema (4 KiB, 16 KiB, 64 KiB) */
+size_t ar_arena_align(size_t n, size_t a);    /* redondea n hacia arriba a un multiplo de a */
 void ar_arena_munmap(void *p, uint32_t size);
 uint32_t ar_heap_alloc(uint32_t n, int zero);  /* devuelve direccion invitada de 32 bits */
 void ar_heap_free(uint32_t a);

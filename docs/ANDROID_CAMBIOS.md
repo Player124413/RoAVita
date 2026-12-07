@@ -107,3 +107,5 @@ Detalles de diseño que no son obvios:
 - `CreateThread` falso → hilo real si el juego lo necesita en partida (hoy solo uno de lógica, como la Vita).
 - Canciones `.ogg` fuera de `data.win` (el audio sale de lo que trae `data.win`).
 - `armeabi-v7a`: compila, pero sin arena; el límite es la RAM real del teléfono.
+- 16 KiB de página: enlace a 16 KiB y `mmap` alineados a la página real (hecho); falta verlo en un
+  teléfono Android 15 real, que aquí no hay.

@@ -35,7 +35,9 @@ def link_app(out):
     srcs = [os.path.join(CPP, f) for f in sorted(os.listdir(CPP)) if f.endswith(".c")]
     srcs += [os.path.join(REPO, "tools", f) for f in ("imgload.c", "rt_native.c", "rt_text.c", "rt_engine.c")]
     so = os.path.join(out, "librivals_test.so")
-    cmd = [CC, "-O2", "-w", "-D__ANDROID__", "-shared", "-fPIC", "-I", os.path.join(REPO, "tools"),
+    # -Wl,-z,max-page-size=16384 igual que en CMakeLists.txt: el .so real tiene que salir a 16 KiB
+    cmd = [CC, "-O2", "-w", "-D__ANDROID__", "-shared", "-fPIC", "-Wl,-z,max-page-size=16384",
+           "-I", os.path.join(REPO, "tools"),
            "-I", CPP, "-I", MOCK, os.path.join(HERE, "link_app.c"), stubs] + srcs + ["-o", so, "-lpthread", "-lm"]
     r = subprocess.run(cmd)
     if r.returncode:
@@ -49,6 +51,15 @@ def link_app(out):
     missing = sorted(natives - have)
     if missing:
         sys.exit("faltan en C: " + ", ".join(missing))
+    # 16 KiB de pagina (Android 15+ en arm64): todos los LOAD tienen que estar alineados a 0x4000
+    bad = []
+    for line in subprocess.check_output(["readelf", "-lW", so]).decode().splitlines():
+        if line.strip().startswith("LOAD"):
+            a = line.split()[-1]
+            if int(a, 16) < 0x4000:
+                bad.append(a)
+    if bad:
+        sys.exit("el .so no esta alineado a 16 KiB (LOAD " + ", ".join(bad) + "): falla en Android 15+")
     print(f"enlace de la app: ok ({len(have)} funciones JNI, {len(natives)} declaradas en NativeBridge.java)")
 
 
