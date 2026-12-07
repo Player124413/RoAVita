@@ -154,9 +154,12 @@ jobs:
       - name: Gradle
         working-directory: android
         run: |
-          # env-gradle.sh baja el distributivo si el runner no trae gradle (ubuntu-latest no lo trae).
+          echo "java: $(java -version 2>&1 | head -1)"
+          echo "gradle del PATH: $(command -v gradle || echo ninguno)"
+          # env_gradle.sh deja el wrapper listo; si el runner ya lo trae, no hace nada.
           bash ../tools/android_run/env_gradle.sh
           chmod +x gradlew
+          ./gradlew --version
 
       - name: Compilar con motor (sin APK final)
         working-directory: android

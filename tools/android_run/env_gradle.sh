@@ -17,6 +17,13 @@ if [ -f "$JAR" ]; then
     exit 0
 fi
 
+# Gradle del runner de GitHub Actions (a veces esta instalado pero no en el PATH).
+if ! command -v gradle >/dev/null; then
+    for g in /opt/gradle/*/bin /usr/share/gradle/bin /usr/local/gradle/bin; do
+        [ -x "$g/gradle" ] && export PATH="$g:$PATH" && break
+    done
+fi
+
 if command -v gradle >/dev/null; then
     V=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' "$AND/gradle/wrapper/gradle-wrapper.properties")
     echo "gradle: usando el del PATH ($(gradle --version 2>/dev/null | sed -n 's/^Gradle //p')) y generando el wrapper $V"
