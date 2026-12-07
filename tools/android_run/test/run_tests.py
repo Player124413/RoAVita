@@ -9,6 +9,7 @@ Workshop, entrada (tactil/mando y auto-ocultado), tabla COM y D3D11CreateDevice.
 Uso: python3 tools/android_run/test/run_tests.py [-q]     (desde la raiz del repo)
 """
 import os
+import shutil
 import subprocess
 import sys
 
@@ -51,7 +52,12 @@ def link_app(out):
     missing = sorted(natives - have)
     if missing:
         sys.exit("faltan en C: " + ", ".join(missing))
-    # 16 KiB de pagina (Android 15+ en arm64): todos los LOAD tienen que estar alineados a 0x4000
+    # 16 KiB de pagina (Android 15+ en arm64): todos los LOAD tienen que estar alineados a 0x4000.
+    # readelf viene con binutils: si no esta (algun runner minimo), se avisa y se sigue.
+    if not shutil.which("readelf"):
+        print("readelf no esta: no se comprueba la alineacion de 16 KiB")
+        bad = []
+        return
     bad = []
     for line in subprocess.check_output(["readelf", "-lW", so]).decode().splitlines():
         if line.strip().startswith("LOAD"):
@@ -126,7 +132,6 @@ def fake_work(out):
     con motor. Comprueba el dispatch.c minimo y que el fragmento de CMake sale con las 21 funciones."""
     game = os.path.join(out, "fake_work")
     if os.path.isdir(game):
-        import shutil
         shutil.rmtree(game)
     r = subprocess.run([sys.executable, os.path.join(RUN, "fake_work.py"), game],
                        capture_output=True, text=True)
