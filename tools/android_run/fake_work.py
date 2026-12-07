@@ -26,17 +26,31 @@ void imp_init(void) {}
 '''
 
 
+# Ficheros del port que sustituyen funciones del juego: con work/ de verdad, el traductor les da
+# TODAS las f_XXXX que piden (las declaran "extern" y las usa el codigo traducido). Aqui hay que
+# inventarlas o el enlace falla con "undefined symbol: f_5672630".
+ENGINE_FILES = ("rt_engine.c", "rt_text.c", "rt_native.c",
+                os.path.join("android_run", "cpp", "port_opts_engine.c"))
+
+
 def rt_engine_externs():
-    """Funciones del juego que rt_engine.c declara extern y NO define el mismo (FN(x))."""
+    """Funciones del juego que el port declara 'extern uint64_t f_XXXX' sin definirlas (FN(x))."""
     import re
-    src = open(os.path.join(REPO, "tools", "rt_engine.c")).read()
-    defined = set(re.findall(r"FN\(([0-9a-f]+)\)", src))
-    need = set()
-    for m in re.finditer(r"extern uint64_t\s+([^;]+);", src):
-        for part in m.group(1).split(","):
-            n = re.search(r"f_([0-9a-f]+)", part)
-            if n:
-                need.add(n.group(1))
+    need, defined = set(), set()
+    for rel in ENGINE_FILES:
+        path = os.path.join(REPO, "tools", rel)
+        if not os.path.exists(path):
+            continue
+        src = open(path).read()
+        defined |= set(re.findall(r"FN\(([0-9a-f]+)\)", src))
+        for m in re.finditer(r"extern uint64_t\s+([^;]+);", src):
+            for part in m.group(1).split(","):
+                n = re.search(r"f_([0-9a-f]+)", part)
+                if n:
+                    need.add(n.group(1))
+        # FX(a) de port_opts_engine.c: extern uint64_t f_##a(...) dentro de una macro
+        for m in re.finditer(r"^FX\(([0-9a-f]+)\)", src, re.M):
+            need.add(m.group(1))
     return sorted(need - defined)
 
 
@@ -62,7 +76,7 @@ def main():
             fo.write(f"uint64_t f_{n}(uint32_t a, uint32_t b, uint32_t c) "
                      f"{{ (void)a; (void)b; (void)c; return 0; }}\n")
     print(f"fake_work: {out}/dispatch.c + t00001.c con {len(names)} funciones del motor "
-          f"y {len(extra)} internas del juego que llama rt_engine.c")
+          f"y {len(extra)} internas del juego que pide el port")
 
 
 if __name__ == "__main__":

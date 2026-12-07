@@ -17,4 +17,13 @@ void dispatch_override(uint32_t a, xfn f) { (void)a; (void)f; }
 
 /* enganches del texto: con juego los pone rt_text.c para dibujar el texto del HUD */
 void rt_text_init(void) {}
+
+/* importaciones de la IAT: las escribe imp_init() y las nombra imp_name(), los dos en el dispatch.c
+   generado. Sin juego nadie llama a una importacion, asi que basta con que existan. */
+void imp_init(void) {}
+const char *imp_name(uint32_t a) { (void)a; return 0; }
+
+/* dispatch() lo llama com.c para las ranuras COM; sin juego no hay trampa que buscar */
+uint64_t dispatch_miss(uint32_t esp, uint32_t ecx, uint32_t edx);
+xfn dispatch(uint32_t a) { (void)a; g_dispatch_miss = a; return dispatch_miss; }
 #endif  /* __ANDROID_ENGINE__ */
