@@ -22,6 +22,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include <pthread.h>
+#include <semaphore.h>
 #include <unistd.h>
 #include <dirent.h>
 #include <sys/stat.h>
@@ -48,6 +49,7 @@ static JavaVM *g_vm;
 static jobject g_activity;
 static ANativeWindow *g_window;
 static pthread_t game_thread;
+static sem_t game_done;   /* lo postea el hilo de juego al terminar (stopNative espera con tope) */
 static volatile int game_started, game_ended, exit_req, surface_ver;
 static int win_w = 960, win_h = 540;
 
@@ -197,7 +199,16 @@ static uint8_t *alloc_img(uint32_t n) {  /* la imagen del exe tambien en la aren
 }
 
 
+/* Envoltorio: avisa por semaforo al salir, por donde salga (game_main_body tiene varios "return NULL"
+   en los caminos de error: pantalla, imagen, memoria). */
+static void *game_main_body(void *arg);
 static void *game_main(void *arg) {
+    void *r = game_main_body(arg);
+    sem_post(&game_done);
+    return r;
+}
+
+static void *game_main_body(void *arg) {
     (void)arg;
     ar_where = 0;
     ar_log("port de Android: arrancando\n");
@@ -310,6 +321,7 @@ FJNI(void, startNative)(JNIEnv *env, jclass c) {
     (void)env; (void)c;
     if (game_thread) return;
     exit_req = 0; game_ended = 0;
+    sem_init(&game_done, 0, 0);
     pthread_create(&game_thread, NULL, game_main, NULL);
     pthread_setname_np(game_thread, "rivals-game");  /* nombre en /proc para el perfilador */
 }
@@ -326,8 +338,10 @@ FJNI(void, stopNative)(JNIEnv *env, jclass c) {
     exit_req = 1;
     ar_running = 0;  /* los bucles del port (shell_run) terminan antes de unir el hilo */
     if (game_thread) {
+        /* pthread_timedjoin_np es una extension GNU: bionic (Android) NO la tiene. Se espera con un
+           semaforo que el hilo de juego postea al salir, con tope de 4 s. */
         struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); ts.tv_sec += 4;
-        if (pthread_timedjoin_np(game_thread, NULL, &ts) != 0) {
+        if (sem_timedwait(&game_done, &ts) != 0) {
             ar_log("el hilo de juego no termina: se sigue (el proceso muere con la Activity)\n");
         } else game_thread = 0;
     }
