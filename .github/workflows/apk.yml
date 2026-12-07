@@ -70,7 +70,12 @@ jobs:
           fi
 
       - name: Ensayos nativos (rapidos, sin NDK real)
-        run: python3 tools/android_run/test/run_tests.py
+        run: |
+          if ! python3 tools/android_run/test/run_tests.py 2>&1 | tee /tmp/t.log; then
+            # el detalle va a la anotacion: los logs del runner no siempre son legibles
+            echo "::error title=Ensayos nativos::$(grep -iE 'fallo|error|FALLO|no esta|missing' /tmp/t.log | tail -5 | tr '\n' ' | ')"
+            exit 1
+          fi
 
       - name: SDK y NDK que vera Gradle
         run: |
