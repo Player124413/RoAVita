@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.roa.android'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.roa.android"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "0.1"
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+        externalNativeBuild {
+            cmake {
+                arguments "-DRIVALS_GAME_DIR=${project.findProperty('rivalsWork') ?: new File(rootDir, '../work').absolutePath}"
+                cFlags '-O2 -ffast-math -fno-strict-aliasing -w -D__ANDROID__'
+            }
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path '../tools/android_run/cpp/CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+    // sin work/ (el codigo del juego) no hay motor: la app compila igual y funciona como Launcher.
+    // build.sh --datos prepara work/ y pasa -PrivalsWork=... a gradle.
+    buildFeatures { buildConfig true }
+    buildTypes {
+        debug { ndk { debugSymbolLevel 'none' } }
+        release { minifyEnabled false }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // el motor solo se puede compilar si el usuario ha preparado work/ con su copia del juego
+    sourceSets { main { jniLibs.srcDirs = ['src/main/jniLibs'] } }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'com.google.android.material:material:1.12.0'
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'androidx.documentfile:documentfile:1.0.1'
+}

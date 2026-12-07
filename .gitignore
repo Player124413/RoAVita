@@ -2,3 +2,17 @@ work/
 tools/utmt_cli/
 tools/local.env
 tools/__pycache__/
+
+# App de Android (Aether Launcher): nada generado ni derivado del juego
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/.idea/
+/android/local.properties
+/android/app/src/main/res/mipmap-*/
+/android/app/src/main/res/drawable-nodpi/
+/android/app/src/main/jniLibs/
+*.apk
+*.aab
+*.hprof
+tools/android_run/__pycache__/

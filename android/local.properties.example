@@ -1,0 +1,3 @@
+# Copia este archivo como local.properties y pon tus rutas (no se sube al repo)
+sdk.dir=/home/usuario/Android/Sdk
+# el NDK se coge de $ANDROID_NDK_HOME o de sdk.dir/ndk/<version>

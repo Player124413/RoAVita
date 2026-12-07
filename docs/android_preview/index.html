@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aether Launcher · vista previa interactiva</title>
+<style>
+  :root{
+    --bg:#0b0c18; --panel:#141628; --panel2:#1b1e34; --line:#2b2f4d; --txt:#e9ecff; --dim:#98a0c8;
+    --orange:#ff7a1a; --blue:#4cc2ff; --green:#4ade80; --red:#f87171; --violet:#a78bfa;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:radial-gradient(1200px 700px at 20% -10%,#1c1a3a 0%,var(--bg) 55%) fixed;color:var(--txt);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{display:flex;flex-direction:column;min-height:100vh}
+  header{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--line);
+    background:rgba(11,12,24,.72);backdrop-filter:blur(8px);position:sticky;top:0;z-index:5}
+  .logo{width:34px;height:34px;border-radius:9px;background:linear-gradient(160deg,#ff9b4a,#ff5a00 60%,#c53f00);
+    display:grid;place-items:center;font-weight:800;color:#2a1500;box-shadow:0 6px 18px rgba(255,122,26,.35)}
+  h1{font-size:15px;margin:0;letter-spacing:.2px}
+  h1 small{display:block;font-weight:400;color:var(--dim);font-size:11.5px;letter-spacing:.3px}
+  .spacer{flex:1}
+  .badge{font-size:11px;border:1px solid var(--line);padding:4px 9px;border-radius:999px;color:var(--dim)}
+  .badge b{color:var(--green)}
+  main{flex:1;display:grid;grid-template-columns:372px 1fr;gap:18px;padding:18px;align-items:start}
+  @media (max-width:980px){ main{grid-template-columns:1fr} }
+  /* ---------- telefono ---------- */
+  .phone-wrap{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .phone{position:relative;width:360px;max-width:100%;aspect-ratio:9/19.5;border-radius:34px;padding:10px;
+    background:linear-gradient(150deg,#2a2d4a,#101124 55%,#23264a);box-shadow:0 30px 60px rgba(0,0,0,.55),inset 0 0 0 1px #3a3f69}
+  .screen{position:relative;width:100%;height:100%;border-radius:26px;overflow:hidden;background:#080914;display:flex;flex-direction:column}
+  .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:92px;height:22px;border-radius:14px;background:#000;z-index:8}
+  #launcherRoot{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+  .status{display:flex;justify-content:space-between;font-size:10.5px;color:#c9cff3;padding:7px 14px 0;font-family:var(--mono)}
+  .apphead{padding:16px 16px 8px;display:flex;align-items:center;gap:10px}
+  .apphead .t{font-size:15px;font-weight:700}
+  .apphead .s{font-size:11px;color:var(--dim)}
+  .tabs{display:flex;gap:4px;padding:0 10px;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;font-size:11.5px;padding:7px 10px;border-radius:9px;color:var(--dim);border:1px solid transparent;cursor:pointer;white-space:nowrap}
+  .tab.on{background:#22264a;color:#fff;border-color:#3a3f72}
+  .page{flex:1;overflow-y:auto;padding:10px 12px 86px;scrollbar-width:thin}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-bottom:9px}
+  .card h3{margin:0 0 6px;font-size:12.5px;font-weight:650;letter-spacing:.2px}
+  .card p{margin:4px 0;font-size:11.5px;color:var(--dim);line-height:1.45}
+  .row{display:flex;align-items:center;gap:9px}
+  .grow{flex:1;min-width:0}
+  .mono{font-family:var(--mono);font-size:10.5px}
+  .trunc{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .btn{border:1px solid #3b4070;background:linear-gradient(#2a2e55,#22264a);color:#e9ecff;border-radius:10px;
+    padding:8px 11px;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{border-color:#5b62a8}
+  .btn.primary{background:linear-gradient(#ff9b4a,#ff6a00);border-color:#ff8a33;color:#241000;font-weight:700}
+  .btn.ghost{background:transparent}
+  .btn.sm{padding:5px 8px;font-size:10.5px;border-radius:8px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .pill{font-size:10px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+  .pill.ok{color:#0f2b18;background:var(--green);border-color:transparent;font-weight:700}
+  .pill.warn{color:#2a1a00;background:#fbbf24;border-color:transparent;font-weight:700}
+  .pill.bad{color:#2a0b0b;background:var(--red);border-color:transparent;font-weight:700}
+  .bar{height:6px;border-radius:999px;background:#23264a;overflow:hidden}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--blue),#7dd3fc)}
+  .sw{position:relative;width:38px;height:22px;border-radius:999px;background:#2b2f52;cursor:pointer;flex:0 0 auto;transition:.18s}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#9aa3d0;transition:.18s}
+  .sw.on{background:#2f6a4a}
+  .sw.on::after{left:19px;background:var(--green)}
+  .seg{display:flex;border:1px solid #3b4070;border-radius:10px;overflow:hidden}
+  .seg button{flex:1;background:#1c2040;border:0;color:var(--dim);padding:7px 4px;font-size:10.5px;cursor:pointer}
+  .seg button.on{background:#2a2f5c;color:#fff;font-weight:600}
+  .mod{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px solid #23264a}
+  .mod:last-child{border-bottom:0}
+  .mod .thumb{width:34px;height:34px;border-radius:9px;flex:0 0 auto;display:grid;place-items:center;font-size:16px}
+  .mod .nm{font-size:12px;font-weight:600}
+  .prio{display:flex;flex-direction:column;gap:3px}
+  /* ---------- panel derecho ---------- */
+  .side{display:flex;flex-direction:column;gap:14px;min-width:0}
+  .pane{background:rgba(20,22,40,.82);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .pane h2{margin:0 0 4px;font-size:13px;letter-spacing:.3px}
+  .pane .sub{font-size:11.5px;color:var(--dim);margin-bottom:12px;line-height:1.5}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:720px){ .grid2{grid-template-columns:1fr} }
+  .stat{background:#12142a;border:1px solid #262a4c;border-radius:12px;padding:10px 11px}
+  .stat .k{font-size:10.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.8px}
+  .stat .v{font-size:19px;font-weight:750;font-family:var(--mono);margin-top:3px}
+  .stat .v small{font-size:11px;color:var(--dim);font-weight:500}
+  .checks{display:flex;flex-direction:column;gap:7px;margin-top:4px}
+  .chk{display:flex;gap:9px;align-items:flex-start;font-size:11.5px;color:var(--dim)}
+  .chk .ic{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:10px;flex:0 0 auto;margin-top:1px}
+  .ic.ok{background:rgba(74,222,128,.16);color:var(--green)}
+  .ic.warn{background:rgba(251,191,36,.14);color:#fbbf24}
+  .ic.bad{background:rgba(248,113,113,.14);color:var(--red)}
+  .chk b{color:#dfe3ff;font-weight:600}
+  .tapeto{position:relative;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#05060d;border:1px solid #262a4c}
+  .tapeto canvas{width:100%;height:100%;display:block}
+  .tapeto .hudfps{position:absolute;left:7px;top:6px;font-family:var(--mono);font-size:10px;background:rgba(0,0,0,.55);
+    padding:3px 6px;border-radius:6px;color:#cfd6ff;line-height:1.5;white-space:pre}
+  .legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;font-size:10.5px;color:var(--dim)}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .hint{font-size:11px;color:var(--dim);margin-top:9px;line-height:1.55}
+  .kbd{font-family:var(--mono);font-size:10.5px;border:1px solid #3b4070;border-bottom-width:2px;border-radius:6px;padding:1px 5px;background:#1c2040}
+  .json{width:100%;min-height:150px;max-height:230px;resize:vertical;background:#0e1022;color:#c9d1ff;border:1px solid #2b2f52;
+    border-radius:10px;padding:10px;font-family:var(--mono);font-size:10.5px;line-height:1.5}
+  footer{padding:10px 18px 22px;font-size:11px;color:var(--dim);text-align:center}
+  .ttl-line{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.15)}
+  .sep{height:1px;background:#23264a;margin:10px 0}
+  .fadein{animation:fi .28s ease}
+  @keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .gameview{position:absolute;inset:0;display:none;background:#05060d;z-index:4}
+  .gameview.on{display:block}
+  .gameview canvas{width:100%;height:100%;display:block}
+  .touch{position:absolute;inset:0;z-index:6;pointer-events:auto}
+  .touch .stick,.touch .btn{position:absolute;transform:translate(-50%,-50%);border-radius:50%;
+    border:2px solid rgba(76,194,255,.75);background:rgba(76,194,255,.16);display:grid;place-items:center;color:#dff4ff;font-size:10px;font-weight:700}
+  .touch .btn{border-color:rgba(255,122,26,.8);background:rgba(255,122,26,.18);color:#ffe9d2}
+  .touch .stick.on,.touch .btn.on{background:rgba(255,255,255,.3);border-color:#fff}
+  .touch .nub{position:absolute;width:44%;height:44%;border-radius:50%;background:rgba(255,255,255,.55);left:28%;top:28%}
+  .ingamebar{position:absolute;top:6px;right:8px;z-index:9;display:flex;gap:6px}
+  .backlink{color:var(--dim);text-decoration:none;font-size:11.5px;border-bottom:1px dotted #3b4070}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">A</div>
+  <div>
+    <h1>Aether Launcher · Rivals of Aether para Android <small>vista previa interactiva del port · nada de aquí ejecuta el juego</small></h1>
+  </div>
+  <div class="spacer"></div>
+  <span class="badge">motor nativo <b>arm64-v8a</b> · GLES3 · OpenSL ES</span>
+</header>
+
+<main>
+  <!-- ==================== telefono ==================== -->
+  <div class="phone-wrap">
+    <div class="phone">
+      <div class="screen">
+        <div class="notch"></div>
+        <div class="status"><span id="clock">21:04</span><span>4G ▮▮▮ 82 %</span></div>
+
+        <div id="launcherRoot">
+          <div class="apphead">
+            <div class="grow">
+              <div class="t">Aether Launcher</div>
+              <div class="s" id="headSub">tu copia de Steam, tu APK</div>
+            </div>
+            <span class="pill ok" id="enginePill">motor ✓</span>
+          </div>
+          <div class="tabs" id="tabs"></div>
+          <div class="page" id="page"></div>
+          <div id="playbar" style="display:none;position:absolute;left:0;right:0;bottom:0;padding:10px 12px 14px;
+               background:linear-gradient(transparent,#0a0b16 40%);">
+            <button class="btn primary" style="width:100%;justify-content:center;font-size:13px;padding:11px" id="playBtn">▶  Jugar</button>
+          </div>
+        </div>
+
+        <!-- la partida (simulada) -->
+        <div class="gameview" id="gameview">
+          <canvas id="gameCanvas" width="640" height="360"></canvas>
+          <div class="touch" id="touchLayer"></div>
+          <div class="hudfps" id="gameHud" style="position:absolute;left:8px;top:8px;font-family:var(--mono);font-size:10.5px;
+               background:rgba(0,0,0,.5);padding:4px 7px;border-radius:7px;color:#cfd6ff;white-space:pre"></div>
+          <div class="ingamebar"><button class="btn sm" id="exitGame">Salir</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="hint" style="text-align:center;max-width:360px">Toca las pestañas. El botón <b>Jugar</b> abre una simulación
+      del motor con los controles táctiles que genera el editor.</div>
+  </div>
+
+  <!-- ==================== panel de detalle ==================== -->
+  <div class="side">
+    <div class="pane">
+      <div class="ttl-line"><span class="dot"></span><h2 id="ctxTitle">Juego</h2></div>
+      <div class="sub" id="ctxSub">Validación de la copia de Steam y archivos que importa la app.</div>
+      <div id="ctxBody"></div>
+    </div>
+
+    <div class="pane">
+      <h2>Editor de controles <span class="pill" style="margin-left:6px">arrastra en el lienzo</span></h2>
+      <div class="sub">El mismo editor que la app: cada control tiene centro (x,y en 0..1), radio, visibilidad y opacidad.
+        Lo que ves aquí es exactamente el JSON que guarda el Launcher y lee <span class="mono">RivalsTouchOverlayView</span>.</div>
+      <div class="tapeto" id="editTapeto">
+        <canvas id="editCanvas"></canvas>
+        <div class="hudfps" id="editHud">CARGANDO…</div>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="row" style="margin-top:10px;gap:8px">
+        <span class="mono" style="color:var(--dim)">opacidad</span>
+        <input type="range" min="20" max="100" value="55" id="opacity" style="flex:1">
+        <span class="mono" id="opacityV">55 %</span>
+      </div>
+      <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap" id="addBtns"></div>
+      <div class="row" style="margin-top:9px;gap:8px">
+        <button class="btn sm" id="saveLayout">Guardar JSON</button>
+        <button class="btn sm ghost" id="resetLayout">Restablecer</button>
+        <button class="btn sm ghost" id="copyJson">Copiar</button>
+      </div>
+      <textarea class="json" id="jsonBox" spellcheck="false"></textarea>
+      <div class="hint">Los dos dedos sobre un control cambian su tamaño en el juego; aquí basta arrastrar. En partida,
+        el mando físico detectado oculta la capa táctil si el ajuste está activo.</div>
+    </div>
+
+    <div class="pane">
+      <h2>Qué hace cada pestaña por dentro</h2>
+      <div class="grid2" id="internals"></div>
+    </div>
+  </div>
+</main>
+
+<footer>Aether Launcher · vista previa de la interfaz · el APK real se compila con <span class="kbd">bash tools/android_run/build.sh --datos</span>
+  · nunca se publica nada derivado del juego.</footer>
+
+<script>
+/* ============================================================
+   Estado (lo mismo que SharedPreferences en la app real)
+   ============================================================ */
+const DEFAULT_LAYOUT = {
+  v: 1, opacity: 0.55,
+  controls: [
+    {id:"stick",     x:0.11, y:0.70, r:0.085, visible:true,  analog:true,  mask:0},
+    {id:"cstick",    x:0.89, y:0.70, r:0.070, visible:true,  analog:true,  mask:0},
+    {id:"btn_a",     x:0.83, y:0.60, r:0.075, visible:true,  analog:false, mask:0x1000},
+    {id:"btn_b",     x:0.925,y:0.40, r:0.075, visible:true,  analog:false, mask:0x2000},
+    {id:"btn_lb",    x:0.055,y:0.34, r:0.045, visible:true,  analog:false, mask:0x0100},
+    {id:"btn_rb",    x:0.055,y:0.48, r:0.045, visible:true,  analog:false, mask:0x0200},
+    {id:"btn_start", x:0.965,y:0.09, r:0.030, visible:true,  analog:false, mask:0x0010}
+  ]
+};
+const state = {
+  tab: 0,
+  prefs: {
+    frameSkip: 1, reducedFx: false, showFps: true, texMode: true, keepAspect: true,
+    pixelFilter: false, audio: true, touch: true, autoHide: true, opacity: 0.55
+  },
+  gameDir: "/storage/emulated/0/Android/data/com.roa.android/files/game",
+  files: {
+    "RivalsofAether.exe": { size: 100625408, sha: "920e149d3bb6acc0c2148e8814af0de2653952e95b4f03bd6b576adfff8d37d8" },
+    "data.win":           { size: 99038514,  sha: "2d01e1db5d273aebe77d5067399c2b452a0bfab76d2099d92361c3cac3552751" },
+    "audiogroup1.dat":    { size: 2500000,   sha: null },
+    "audiogroup_default.dat": { size: 800, sha: null }
+  },
+  mods: [
+    { id:"ModA", name:"Rival School Colors", author:"mika", desc:"Cambia las paletas de los 18 personajes.", files:412, bytes: 34_000_000, enabled:true, ws:false },
+    { id:"ModB", name:"Aether Skins+", author:"tester", desc:"Skins extra y músicas de práctica.", files:96, bytes: 128_000_000, enabled:true, ws:false },
+    { id:"ModC", name:"HUD Minimal", author:"noct", desc:"Interfaz reducida para móviles.", files:27, bytes: 1_200_000, enabled:false, ws:false },
+    { id:"workshop_112233", name:"Workshop Pack · Smashless", author:"steam", desc:"Item del Workshop (Rivals_Scripting) montado desde la carpeta.", files:310, bytes: 210_000_000, enabled:false, ws:true }
+  ],
+  pads: [ {name:"Xbox Wireless Controller", connected:true} ],
+  layout: JSON.parse(JSON.stringify(DEFAULT_LAYOUT)),
+  running: false, steps: 60, draws: 60, heapMb: 588
+};
+
+/* ============================================================
+   Utilidades de la interfaz
+   ============================================================ */
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const human = (b) => b < 1024 ? b + " B" : b < 1048576 ? (b/1024).toFixed(1) + " KiB" : b < 1073741824 ? (b/1048576).toFixed(1) + " MiB" : (b/1073741824).toFixed(2) + " GiB";
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const TABS = ["Juego", "Mods", "Controles", "Gráficos", "Jugar"];
+function drawTabs() {
+  const t = $("#tabs"); t.innerHTML = "";
+  TABS.forEach((n, i) => {
+    const b = el("div", "tab" + (i === state.tab ? " on" : ""), n);
+    b.onclick = () => { state.tab = i; drawTabs(); renderPage(); renderCtx(); };
+    t.appendChild(b);
+  });
+}
+
+/* ============================================================
+   Páginas del telefono
+   ============================================================ */
+function card(title, html) {
+  const c = el("div", "card");
+  if (title) c.appendChild(el("h3", null, title));
+  if (html) c.insertAdjacentHTML("beforeend", html);
+  return c;
+}
+function sw(label, on, cb) {
+  const r = el("div", "row", "");
+  r.style.padding = "3px 0";
+  r.innerHTML = `<span class="grow" style="font-size:12px">${label}</span>`;
+  const s = el("div", "sw" + (on ? " on" : ""));
+  s.onclick = () => { const v = !s.classList.contains("on"); s.classList.toggle("on", v); cb(v); };
+  r.appendChild(s);
+  return r;
+}
+function seg(options, current, cb) {
+  const g = el("div", "seg");
+  options.forEach((o, i) => {
+    const b = el("button", i === current ? "on" : "", o);
+    b.onclick = () => { [...g.children].forEach(x => x.classList.remove("on")); b.classList.add("on"); cb(i); };
+    g.appendChild(b);
+  });
+  return g;
+}
+
+function renderPage() {
+  const p = $("#page"); p.innerHTML = ""; const f = el("div", "fadein");
+  p.appendChild(f);
+  $("#playbar").style.display = "block";
+  if (state.tab === 0) pageGame(f);
+  else if (state.tab === 1) pageMods(f);
+  else if (state.tab === 2) pageControls(f);
+  else if (state.tab === 3) pageGraphics(f);
+  else pagePlay(f);
+  updatePlaybar();
+}
+
+function pageGame(root) {
+  const all = ["RivalsofAether.exe", "data.win", "audiogroup1.dat", "audiogroup_default.dat"].every(n => state.files[n]);
+  const exe = state.files["RivalsofAether.exe"];
+  const ok = all && exe && exe.sha === "920e149d3bb6acc0c2148e8814af0de2653952e95b4f03bd6b576adfff8d37d8";
+
+  const c = card("Carpeta del juego", `<p class="mono trunc">${esc(state.gameDir)}</p>`);
+  const st = el("div", "chk");
+  st.style.marginTop = "8px";
+  st.innerHTML = `<span class="ic ${ok ? "ok" : "warn"}">${ok ? "✓" : "!"}</span><span><b>${ok ? "Juego verificado" : "Revisa la importación"}</b><br>
+    Rivals of Aether 2.1.9.1 · build 18481652</span>`;
+  c.appendChild(st);
+  root.appendChild(c);
+
+  const list = card("Archivos");
+  Object.entries(state.files).forEach(([n, m]) => {
+    list.insertAdjacentHTML("beforeend",
+      `<div class="row" style="padding:4px 0;border-bottom:1px solid #23264a">
+        <span class="grow mono trunc">${esc(n)}</span>
+        <span class="pill">${human(m.size)}</span>
+      </div>`);
+  });
+  const total = Object.values(state.files).reduce((a, m) => a + m.size, 0);
+  list.insertAdjacentHTML("beforeend", `<p style="margin-top:8px">Total ${human(total)} — todo va a la carpeta privada de la app,
+    nada entra en el APK.</p>`);
+  root.appendChild(list);
+
+  const imp = card("Importar");
+  const b1 = el("button", "btn", "📂 Importar de una carpeta");
+  b1.onclick = () => simulateImport();
+  const b2 = el("button", "btn", "🗜️ Desde un ZIP");
+  b2.onclick = () => simulateImport(true);
+  const row = el("div", "row"); row.style.gap = "8px"; row.appendChild(b1); row.appendChild(b2);
+  imp.appendChild(row);
+  imp.insertAdjacentHTML("beforeend", `<p>La app copia <span class="mono">RivalsofAether.exe</span>, <span class="mono">data.win</span>,
+    <span class="mono">audiogroup*.dat</span> y cualquier archivo que el juego lea de su carpeta. Lo que ya está con el
+    mismo tamaño no se vuelve a copiar (se puede reanudar).</p>`);
+  root.appendChild(imp);
+}
+
+function simulateImport(zip) {
+  const exe = state.files["RivalsofAether.exe"];
+  if (exe && exe.sha) { toastS("El juego ya está importado"); return; }
+  state.files = { "RivalsofAether.exe": { size: 100625408, sha: "920e149d3bb6acc0c2148e8814af0de2653952e95b4f03bd6b576adfff8d37d8" },
+                  "data.win": { size: 99038514, sha: "2d01e1db5d273aebe77d5067399c2b452a0bfab76d2099d92361c3cac3552751" },
+                  "audiogroup1.dat": { size: 2500000, sha: null }, "audiogroup_default.dat": { size: 800, sha: null } };
+  renderPage(); renderCtx();
+  toastS(zip ? "ZIP extraído: 4 archivos" : "Importados 4 archivos · hashes correctos");
+}
+
+function pageMods(root) {
+  const c = card("Mods activos (prioridad arriba)", "");
+  const act = state.mods.filter(m => m.enabled);
+  if (!act.length) c.insertAdjacentHTML("beforeend", `<p>Ninguno activo: el juego usa sus archivos originales.</p>`);
+  act.forEach(m => c.appendChild(modRow(m, true)));
+  root.appendChild(c);
+
+  const others = state.mods.filter(m => !m.enabled);
+  const c2 = card("Disponibles", "");
+  if (!others.length) c2.insertAdjacentHTML("beforeend", `<p>Todo activado.</p>`);
+  others.forEach(m => c2.appendChild(modRow(m, false)));
+  root.appendChild(c2);
+
+  const imp = card("Importar mod", "");
+  const b = el("button", "btn", "📂 Elegir carpeta de mod");
+  b.onclick = () => {
+    const id = "Mod" + String.fromCharCode(65 + state.mods.length);
+    state.mods.push({ id, name: "Mod importado " + id.slice(-1), author: "tú", desc: "Copiado desde el selector.",
+      files: 12, bytes: 4200000, enabled: true, ws: false });
+    state.mods.sort((a, b) => (b.enabled - a.enabled) || a.id.localeCompare(b.id));
+    renderPage(); renderCtx(); toastS("Mod importado y activado al final de la lista");
+  };
+  imp.appendChild(b);
+  imp.insertAdjacentHTML("beforeend", `<p>Se guarda la lista como <span class="mono">"${esc(state.mods.filter(m=>m.enabled).map(m=>m.id).join(";"))}"</span>
+     y es lo que recibe el motor (<span class="mono">mods.c</span>): el primero activo que trae un archivo gana.</p>`);
+  root.appendChild(imp);
+}
+
+function modRow(m, active) {
+  const r = el("div", "mod");
+  r.innerHTML = `<div class="thumb" style="background:${m.ws ? "#3b2b5c" : "#22304a"}">${m.ws ? "🌐" : "🧩"}</div>
+    <div class="grow">
+      <div class="nm">${esc(m.name)}</div>
+      <div style="font-size:10.5px;color:var(--dim)">${esc(m.author)} · ${m.files} archivos · ${human(m.bytes)}</div>
+      <div style="font-size:10.5px;color:var(--dim);margin-top:2px">${esc(m.desc)}</div>
+    </div>`;
+  const t = el("div", "sw" + (m.enabled ? " on" : ""));
+  t.onclick = () => { m.enabled = !m.enabled; renderPage(); renderCtx(); };
+  r.appendChild(t);
+  if (active) {
+    const pr = el("div", "prio");
+    const up = el("button", "btn sm", "▲"); const dn = el("button", "btn sm", "▼");
+    up.onclick = () => moveMod(m, -1); dn.onclick = () => moveMod(m, +1);
+    pr.appendChild(up); pr.appendChild(dn); r.appendChild(pr);
+  }
+  return r;
+}
+function moveMod(m, d) {
+  const act = state.mods.filter(x => x.enabled);
+  const i = act.indexOf(m), j = i + d;
+  if (j < 0 || j >= act.length) return;
+  const a = state.mods.indexOf(act[i]), b = state.mods.indexOf(act[j]);
+  [state.mods[a], state.mods[b]] = [state.mods[b], state.mods[a]];
+  renderPage(); renderCtx();
+}
+
+function pageControls(root) {
+  const c = card("Táctil", "");
+  c.appendChild(sw("Controles táctiles", state.prefs.touch, v => { state.prefs.touch = v; renderCtx(); }));
+  c.appendChild(sw("Ocultarlos al conectar un mando", state.prefs.autoHide, v => {
+    state.prefs.autoHide = v; renderCtx(); toastS(v ? "Con mando conectado se ocultan" : "Los controles siguen visibles");
+  }));
+  c.insertAdjacentHTML("beforeend", `<div class="row" style="margin-top:8px;gap:8px">
+      <span class="mono" style="color:var(--dim)">opacidad</span>
+      <input type="range" min="20" max="100" style="flex:1" id="opPhone" value="${Math.round(state.prefs.opacity*100)}">
+      <span class="mono" id="opPhoneV">${Math.round(state.prefs.opacity*100)} %</span>
+    </div>`);
+  root.appendChild(c);
+  c.querySelector("#opPhone").oninput = (e) => {
+    state.prefs.opacity = e.target.value / 100; state.layout.opacity = state.prefs.opacity;
+    c.querySelector("#opPhoneV").textContent = e.target.value + " %";
+    $("#opacity").value = e.target.value; $("#opacityV").textContent = e.target.value + " %";
+    paintEditor();
+  };
+  const e = card("Editor", "");
+  const b = el("button", "btn", "✥ Editar la posición de los controles");
+  b.onclick = () => {
+    const t = $("#editTapeto");
+    t.scrollIntoView({ behavior: "smooth", block: "center" });
+    selCtx = null; paintEditor(); toastS("Elige un control en el lienzo y arrástralo");
+  };
+  e.appendChild(b);
+  e.insertAdjacentHTML("beforeend", `<p>En el juego, START del mando abre el menú de pausa con esta misma entrada.</p>`);
+  root.appendChild(e);
+  const p = card("Mandos conectados", "");
+  state.pads.forEach(pad => {
+    p.insertAdjacentHTML("beforeend", `<div class="row" style="padding:4px 0"><span class="ic ok">✓</span>
+      <span class="grow" style="font-size:11.5px">${esc(pad.name)}</span><span class="pill ok">conectado</span></div>`);
+  });
+  p.insertAdjacentHTML("beforeend", `<p>Cuando hay mando, el portado deja de leer la capa táctil y
+     <span class="mono">XInputGetState</span> empieza a devolver ese mando.</p>`);
+  root.appendChild(p);
+}
+
+function pageGraphics(root) {
+  const c = card("Dibujo", "<p>Si el juego no llega a 60 pasos por segundo, se saltan dibujos: la lógica no cambia.</p>");
+  c.appendChild(seg(["60 fps", "1 de 2", "2 de 3"], state.prefs.frameSkip, i => { state.prefs.frameSkip = i; renderCtx(); }));
+  root.appendChild(c);
+  const c2 = card("Efectos y contenido", "");
+  c2.appendChild(sw("Efectos reducidos (humo, polvo, nubes, viento)", state.prefs.reducedFx, v => { state.prefs.reducedFx = v; renderCtx(); }));
+  c2.appendChild(sw("Texturas .rvt/.rvz (8 bits, menos RAM)", state.prefs.texMode, v => { state.prefs.texMode = v; renderCtx(); }));
+  c2.appendChild(sw("Audio OpenSL ES", state.prefs.audio, v => { state.prefs.audio = v; renderCtx(); }));
+  root.appendChild(c2);
+  const c3 = card("Pantalla", "");
+  c3.appendChild(sw("Mantener 16:9 (bordes negros)", state.prefs.keepAspect, v => { state.prefs.keepAspect = v; renderCtx(); }));
+  c3.appendChild(sw("Filtro lineal (suaviza el pixel art)", state.prefs.pixelFilter, v => { state.prefs.pixelFilter = v; renderCtx(); }));
+  c3.appendChild(sw("Contador de pasos/dibujos", state.prefs.showFps, v => { state.prefs.showFps = v; paintEditor(); }));
+  root.appendChild(c3);
+  const live = card("Medido ahora", `<div class="row"><div class="stat grow"><div class="k">pasos/s</div><div class="v" id="mSteps">60</div></div>
+    <div class="stat grow"><div class="k">dibujos/s</div><div class="v" id="mDraws">60</div></div>
+    <div class="stat grow"><div class="k">heap</div><div class="v">${state.heapMb}<small> MiB</small></div></div></div>`);
+  root.appendChild(live);
+}
+
+function pagePlay(root) {
+  const ok = state.files["RivalsofAether.exe"] && state.files["RivalsofAether.exe"].sha;
+  const c = card("Todo listo", `<p>${ok ? "La copia de Steam está verificada." : "Falta importar el juego: pestaña Juego."}</p>`);
+  const b = el("button", "btn primary", "▶  Jugar");
+  b.style.cssText = "width:100%;justify-content:center;font-size:13px;padding:11px";
+  b.onclick = launchGame;
+  c.appendChild(b);
+  c.insertAdjacentHTML("beforeend", `<p style="margin-top:8px">Dentro: mando físico si lo hay; si no, los controles táctiles.
+    START del mando abre la pausa. Todo lo que ajustes aquí sigue activo en la partida.</p>`);
+  root.appendChild(c);
+}
+
+function updatePlaybar() {
+  const b = $("#playBtn");
+  b.onclick = launchGame;
+  const ok = state.files["RivalsofAether.exe"] && state.files["RivalsofAether.exe"].sha;
+  b.disabled = !ok;
+  b.textContent = ok ? "▶  Jugar" : "▶  Jugar (falta importar el juego)";
+}
+
+/* ============================================================
+   Panel derecho: explicación de la pestaña
+   ============================================================ */
+const INTERNALS = [
+  ["Juego", "GameValidator.java + SAF", "Comprueba tamaño y SHA-256 de RivalsofAether.exe; copia desde DocumentFile o desde un ZIP sin salir de la carpeta privada."],
+  ["Mods", "mods.c + ModManager.java", "Prioridad = orden de enabled_mods. ar_path() resuelve lecturas contra los mods activos y manda escrituras al guardado."],
+  ["Controles", "input.c + RivalsTouchOverlayView", "El overlay escribe setTouch() sin tocar el hilo de juego; el mando físico pasa por setPad() y oculta el táctil."],
+  ["Gráficos", "port_opts.c + gfx_gles.c", "Frame-skip con la deuda de tiempo, efectos por dispatch_override, texturas .rvt/.rvz y audio OpenSL ES de 8 ms."],
+  ["Jugar", "main_jni.c", "SurfaceView → EGL/GLES3 en su propio hilo, pila emulada de 8 MiB y salto al punto de entrada traducido."]
+];
+function renderInternals() {
+  const g = $("#internals"); g.innerHTML = "";
+  INTERNALS.forEach(([t, tech, d]) => {
+    const c = el("div", "stat");
+    c.innerHTML = `<div class="k">${esc(t)}</div><div style="font-size:11.5px;font-weight:650;margin:3px 0">${esc(tech)}</div>
+      <div style="font-size:11px;color:var(--dim);line-height:1.45">${esc(d)}</div>`;
+    g.appendChild(c);
+  });
+}
+
+function ctxHeader(title, sub) { $("#ctxTitle").textContent = title; $("#ctxSub").textContent = sub; }
+
+function renderCtx() {
+  const b = $("#ctxBody"); b.innerHTML = "";
+  if (state.tab === 0) {
+    ctxHeader("Validación de la copia", "Lo mismo que hace GameValidator.check() al abrir la pestaña Juego.");
+    const exe = state.files["RivalsofAether.exe"];
+    const checks = [
+      ["RivalsofAether.exe existe", !!exe],
+      ["tamaño 100 625 408 bytes", exe && exe.size === 100625408],
+      ["SHA-256 de la build 18481652", exe && exe.sha === "920e149d3bb6acc0c2148e8814af0de2653952e95b4f03bd6b576adfff8d37d8"],
+      ["data.win 99 038 514 bytes", state.files["data.win"] && state.files["data.win"].size === 99038514],
+      ["audiogroups presentes", !!(state.files["audiogroup1.dat"] && state.files["audiogroup_default.dat"])]
+    ];
+    const box = el("div", "checks");
+    checks.forEach(([t, ok]) => {
+      box.insertAdjacentHTML("beforeend", `<div class="chk"><span class="ic ${ok ? "ok" : "bad"}">${ok ? "✓" : "×"}</span><span>${t}</span></div>`);
+    });
+    b.appendChild(box);
+    b.insertAdjacentHTML("beforeend", `<div class="sep"></div>
+      <p style="font-size:11px;color:var(--dim);line-height:1.55">Con otra build el port avisa pero deja intentarlo:
+      las direcciones del código traducido están fijadas para ese .exe.</p>`);
+  } else if (state.tab === 1) {
+    ctxHeader("Prioridad de mods", "El motor resuelve cada archivo en este orden; el primero que lo tiene gana.");
+    const act = state.mods.filter(m => m.enabled);
+    if (act.length) {
+      act.forEach((m, i) => {
+        b.insertAdjacentHTML("beforeend", `<div class="row" style="padding:5px 0;border-bottom:1px solid #23264a">
+          <span class="pill">${i + 1}</span><span class="grow" style="font-size:11.5px">${esc(m.name)}</span>
+          <span class="mono" style="color:var(--dim)">${esc(m.id)}</span></div>`);
+      });
+    } else b.insertAdjacentHTML("beforeend", "<p>Sin mods: todo sale de la carpeta del juego.</p>");
+    b.insertAdjacentHTML("beforeend", `<div class="sep"></div>
+      <div class="mono" style="color:var(--dim);word-break:break-all">enabled_mods = "${esc(act.map(m => m.id).join(";"))}"</div>
+      <p style="font-size:11px;color:var(--dim);margin-top:8px;line-height:1.55">Cada mod puede traer los archivos en su raíz,
+      en <span class="mono">files/</span> o en <span class="mono">data/</span>. Las rutas con <span class="mono">..</span> se rechazan y
+      las escrituras nunca van a un mod.</p>`);
+  } else if (state.tab === 2) {
+    ctxHeader("Entrada", "La capa nativa mezcla mando y táctil en un solo XInput imaginario.");
+    const pad = state.pads.length > 0;
+    const touchOn = state.prefs.touch && !(pad && state.prefs.autoHide);
+    b.insertAdjacentHTML("beforeend", `<div class="checks">
+      <div class="chk"><span class="ic ok">✓</span><span>mando: <b>${pad ? esc(state.pads[0].name) : "ninguno"}</b></span></div>
+      <div class="chk"><span class="ic ${pad ? "ok" : "warn"}">${pad ? "✓" : "!"}</span><span>táctil: <b>${touchOn ? "visible" : "oculto"}</b>
+        ${pad && state.prefs.autoHide ? "(ocultado por el mando)" : ""}</span></div>
+      <div class="chk"><span class="ic ok">✓</span><span>short hop: X mantenido + A ≈ 66 ms</span></div>
+    </div>`);
+    b.insertAdjacentHTML("beforeend", `<div class="row" style="margin-top:10px;gap:8px">
+      <button class="btn sm" id="simPad">${pad ? "Quitar mando" : "Conectar mando"}</button></div>`);
+    b.querySelector("#simPad").onclick = () => {
+      state.pads = pad ? [] : [{ name: "Xbox Wireless Controller", connected: true }];
+      renderCtx(); renderPage();
+    };
+    b.insertAdjacentHTML("beforeend", `<div class="sep"></div>
+      <p style="font-size:11px;color:var(--dim);line-height:1.55">A B X Y, LB/RB, Start/Back, sticks y gatillos. La puerta
+      octogonal del stick se aplica al vector antes de enviarlo, así los diagonales son tan fáciles como en consola.</p>`);
+  } else if (state.tab === 3) {
+    ctxHeader("Presupuesto por fotograma", "Los números que el HUD enseña en partida.");
+    const r = (n) => String(n);
+    b.insertAdjacentHTML("beforeend", `<div class="grid2">
+      <div class="stat"><div class="k">pasos de lógica</div><div class="v">${r(state.steps)}<small>/s</small></div></div>
+      <div class="stat"><div class="k">dibujos</div><div class="v">${r(state.draws)}<small>/s</small></div></div>
+      <div class="stat"><div class="k">presupuesto</div><div class="v">16.7<small> ms</small></div></div>
+      <div class="stat"><div class="k">heap del juego</div><div class="v">${state.heapMb}<small> MiB</small></div></div>
+    </div>`);
+    b.insertAdjacentHTML("beforeend", `<div class="sep"></div>
+      <p style="font-size:11px;color:var(--dim);line-height:1.55">Con «1 de 2» o «2 de 3», si el paso llega tarde se apaga
+      el evento de dibujo (0x6066797) y se le resta la deuda al reloj del paso para que GameMaker no espere. Los efectos
+      se quitan sustituyendo 12 eventos de dibujo en dispatch().</p>`);
+  } else {
+    ctxHeader("Cómo arranca el motor", "main_jni.c: lo que pasa entre tocar Jugar y el primer fotograma.");
+    b.insertAdjacentHTML("beforeend", `<div class="checks">
+      <div class="chk"><span class="ic ok">1</span><span>arena de 32 bits: 4 GiB con mmap(PROT_NONE), solo se compromete lo que el juego toca.</span></div>
+      <div class="chk"><span class="ic ok">2</span><span>imagen del exe reubicada y tabla dispatch() con las funciones traducidas.</span></div>
+      <div class="chk"><span class="ic ok">3</span><span>IAT ficticia: cada importación cae en imports_*.c.</span></div>
+      <div class="chk"><span class="ic ok">4</span><span>pila emulada de 8 MiB, fs:[4]/[8] y salto al punto de entrada de la CRT.</span></div>
+    </div>`);
+    b.insertAdjacentHTML("beforeend", `<div class="sep"></div>
+      <p style="font-size:11px;color:var(--dim);line-height:1.55">EGL y GLES3 se crean en el hilo del juego; la app solo
+      entrega la superficie. Si el APK no trae el motor, el Launcher funciona igual y el botón lo dice.</p>`);
+  }
+  renderInternals();
+}
+
+/* ============================================================
+   Editor de controles: lienzo compartido con el juego
+   ============================================================ */
+const editCv = $("#editCanvas");
+const ectx = editCv.getContext("2d");
+let selCtx = null, dragDX = 0, dragDY = 0;
+const NAMES = { stick:"stick", cstick:"stick C", btn_a:"A", btn_b:"B", btn_lb:"LB", btn_rb:"RB", btn_start:"START" };
+
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(160, Math.round(r.width * dpr)), h = Math.max(90, Math.round(r.height * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return { w, h, dpr };
+}
+
+function paintEditor() {
+  const { w, h } = fitCanvas(editCv);
+  const u = Math.min(w, h);
+  const sel = selCtx;
+  ectx.clearRect(0, 0, w, h);
+  // fondo tipo partida (simulado)
+  const g = ectx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#181c3a"); g.addColorStop(1, "#0a0c1c");
+  ectx.fillStyle = g; ectx.fillRect(0, 0, w, h);
+  // suelo
+  ectx.fillStyle = "#12304a"; ectx.fillRect(0, h * 0.78, w, h * 0.22);
+  ectx.fillStyle = "rgba(76,194,255,.10)";
+  for (let i = 0; i < 6; i++) ectx.fillRect((i * w / 6 + w * 0.02), h * 0.80, w / 14, h * 0.02);
+  // plataformas
+  ectx.fillStyle = "#1d3f5c";
+  ectx.fillRect(w * 0.5 - u * 0.22, h * 0.40, u * 0.44, 6);
+  ectx.fillRect(w * 0.12, h * 0.56, u * 0.16, 5);
+  ectx.fillRect(w * 0.72, h * 0.56, u * 0.16, 5);
+  // "personajes"
+  drawFighter(ectx, w * 0.44, h * 0.72, u * 0.028, "#ff7a1a");
+  drawFighter(ectx, w * 0.58, h * 0.72, u * 0.028, "#4cc2ff");
+  // controles
+  const o = state.layout.opacity;
+  state.layout.controls.forEach(c => {
+    if (!c.visible) return;
+    const x = c.x * w, y = c.y * h, r = c.r * u;
+    const col = c.analog ? "76,194,255" : "255,122,26";
+    ectx.beginPath(); ectx.arc(x, y, r, 0, Math.PI * 2);
+    ectx.fillStyle = `rgba(${col},${o * 0.30})`; ectx.fill();
+    ectx.lineWidth = Math.max(1.5, u * 0.004);
+    ectx.strokeStyle = sel === c.id ? "#ffffff" : `rgba(${col},${o})`;
+    ectx.stroke();
+    if (c.analog) {
+      // puerta octogonal
+      ectx.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const a = Math.PI / 8 + i * Math.PI / 4;
+        const px = x + Math.cos(a) * r * 0.9, py = y + Math.sin(a) * r * 0.9;
+        i === 0 ? ectx.moveTo(px, py) : ectx.lineTo(px, py);
+      }
+      ectx.strokeStyle = `rgba(255,255,255,${o * 0.4})`; ectx.lineWidth = Math.max(1, u * 0.002); ectx.stroke();
+      ectx.beginPath(); ectx.arc(x, y, r * 0.34, 0, Math.PI * 2);
+      ectx.fillStyle = `rgba(255,255,255,${o})`; ectx.fill();
+    } else {
+      ectx.fillStyle = `rgba(255,255,255,${o * 0.85})`;
+      ectx.font = `700 ${Math.max(9, r * 0.7)}px system-ui`;
+      ectx.textAlign = "center"; ectx.textBaseline = "middle";
+      ectx.fillText(NAMES[c.id] || "?", x, y);
+    }
+    if (sel === c.id) {
+      ectx.setLineDash([4, 4]);
+      ectx.strokeStyle = "rgba(255,255,255,.8)";
+      ectx.beginPath(); ectx.arc(x, y, r * 1.35, 0, Math.PI * 2); ectx.stroke();
+      ectx.setLineDash([]);
+    }
+  });
+  ectx.fillStyle = "rgba(233,236,255,.85)";
+  ectx.font = `600 ${Math.max(9, u * 0.035)}px system-ui`;
+  ectx.textAlign = "left"; ectx.textBaseline = "top";
+  ectx.fillText("VISTA DEL EDITOR", u * 0.03, u * 0.03);
+  $("#editHud").textContent = state.prefs.showFps ? `PASOS ${state.steps} DIBUJOS ${state.draws}` :
+    `efectos ${state.prefs.reducedFx ? "reducidos" : "completos"} · ${state.prefs.pixelFilter ? "lineal" : "nearest"}`;
+  $("#jsonBox").value = JSON.stringify(state.layout, null, 1);
+}
+
+function drawFighter(g, x, y, r, col) {
+  g.fillStyle = col;
+  g.beginPath(); g.arc(x, y - r * 2.2, r, 0, Math.PI * 2); g.fill();
+  g.fillRect(x - r * 0.9, y - r * 1.2, r * 1.8, r * 2.0);
+  g.fillRect(x - r * 1.6, y - r * 1.0, r * 3.2, r * 0.7);
+}
+
+function hitControl(px, py) {
+  const { w, h } = fitCanvas(editCv);
+  const u = Math.min(w, h);
+  let best = null, bd = 1e9;
+  state.layout.controls.forEach(c => {
+    if (!c.visible) return;
+    const d = Math.hypot(px - c.x * w, py - c.y * h);
+    if (d <= c.r * u * 1.3 && d < bd) { best = c; bd = d; }
+  });
+  return best;
+}
+function localPos(e) {
+  const r = editCv.getBoundingClientRect();
+  const dpr = editCv.width / r.width;
+  return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr };
+}
+editCv.addEventListener("pointerdown", (e) => {
+  editCv.setPointerCapture(e.pointerId);
+  const p = localPos(e);
+  const { w, h } = fitCanvas(editCv);
+  const c = hitControl(p.x, p.y);
+  if (c) {
+    selCtx = c.id;
+    dragDX = p.x - c.x * w; dragDY = p.y - c.y * h;
+    renderAddBtns(); paintEditor();
+  } else { selCtx = null; paintEditor(); }
+});
+editCv.addEventListener("pointermove", (e) => {
+  if (!selCtx) return;
+  const c = state.layout.controls.find(c => c.id === selCtx);
+  if (!c) return;
+  const p = localPos(e); const { w, h } = fitCanvas(editCv);
+  c.x = Math.min(0.985, Math.max(0.015, (p.x - dragDX) / w));
+  c.y = Math.min(0.985, Math.max(0.015, (p.y - dragDY) / h));
+  // dos dedos: radio
+  if (e.pointerType === "touch" && e.pressure > 0.9) { /* no-op: el radio se cambia con los botones */ }
+  paintEditor();
+});
+editCv.addEventListener("pointerup", () => { selCtx = null; paintEditor(); });
+
+function renderAddBtns() {
+  const box = $("#addBtns"); box.innerHTML = "";
+  const ids = ["stick", "cstick", "btn_a", "btn_b", "btn_lb", "btn_rb", "btn_start"];
+  ids.forEach(id => {
+    const b = el("button", "btn sm", "+ " + (NAMES[id] || id));
+    b.onclick = () => {
+      let nid = id, k = 2;
+      while (state.layout.controls.some(c => c.id === nid)) nid = id + "_" + (k++);
+      state.layout.controls.push({ id: nid, x: 0.5, y: 0.32, r: id.startsWith("stick") ? 0.07 : 0.05,
+        visible: true, analog: id.startsWith("stick"), mask: id === "btn_a" ? 0x1000 : id === "btn_b" ? 0x2000 : id.startsWith("btn_l") ? 0x0100 : id.startsWith("btn_r") ? 0x0200 : 0x0010 });
+      selCtx = nid; paintEditor();
+    };
+    box.appendChild(b);
+  });
+  if (selCtx) {
+    const c = state.layout.controls.find(c => c.id === selCtx);
+    if (c) {
+      const vis = el("button", "btn sm" + (c.visible ? "" : " ghost"), c.visible ? "👁 visible" : "🙈 oculto");
+      vis.onclick = () => { c.visible = !c.visible; paintEditor(); renderAddBtns(); };
+      box.appendChild(vis);
+      const big = el("button", "btn sm", "＋ tamaño");
+      big.onclick = () => { c.r = Math.min(0.20, c.r + 0.01); paintEditor(); };
+      const small = el("button", "btn sm", "－ tamaño");
+      small.onclick = () => { c.r = Math.max(0.02, c.r - 0.01); paintEditor(); };
+      const del = el("button", "btn sm ghost", "✕ quitar");
+      del.onclick = () => { state.layout.controls = state.layout.controls.filter(x => x !== c); selCtx = null; paintEditor(); renderAddBtns(); renderLegend(); };
+      box.appendChild(big); box.appendChild(small); box.appendChild(del);
+    }
+  }
+}
+function renderLegend() {
+  const l = $("#legend"); l.innerHTML = "";
+  [["#4cc2ff", "sticks (analógicos)"], ["#ff7a1a", "botones"], ["#ffffff", "seleccionado"]].forEach(([c, t]) => {
+    l.insertAdjacentHTML("beforeend", `<span><i style="background:${c}"></i>${t}</span>`);
+  });
+}
+
+$("#opacity").oninput = (e) => {
+  state.layout.opacity = e.target.value / 100; state.prefs.opacity = state.layout.opacity;
+  $("#opacityV").textContent = e.target.value + " %";
+  const o = $("#opPhone"); if (o) { o.value = e.target.value; const v = $("#opPhoneV"); if (v) v.textContent = e.target.value + " %"; }
+  paintEditor();
+};
+$("#saveLayout").onclick = () => { try { state.layout = JSON.parse($("#jsonBox").value); paintEditor(); toastS("Diseño guardado: lo lee el juego"); } catch (e) { toastS("JSON no válido"); } };
+$("#resetLayout").onclick = () => { state.layout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT)); $("#opacity").value = 55; $("#opacityV").textContent = "55 %"; selCtx = null; paintEditor(); renderAddBtns(); };
+$("#copyJson").onclick = async () => { try { await navigator.clipboard.writeText($("#jsonBox").value); toastS("JSON copiado"); } catch (e) { $("#jsonBox").select(); toastS("Selecciona y copia"); } };
+
+/* ============================================================
+   Partida simulada con controles táctiles
+   ============================================================ */
+const gv = $("#gameview"), gcv = $("#gameCanvas"), gctx = gcv.getContext("2d");
+let gameRAF = 0, gameT = 0, gamePad = { lx: 0, ly: 0, buttons: 0 };
+let fighters = [];
+function launchGame() {
+  if (!state.files["RivalsofAether.exe"]) { toastS("Primero importa el juego"); return; }
+  state.running = true;
+  $("#launcherRoot").style.display = "none";
+  gv.classList.add("on");
+  requestAnimationFrame(() => requestAnimationFrame(buildTouchLayer));  /* con el canvas ya medido */
+  fighters = [
+    { x: 0.42, y: 0.78, vy: 0, col: "#ff7a1a", facing: 1, name: "ZETTERBURN" },
+    { x: 0.60, y: 0.78, vy: 0, col: "#4cc2ff", facing: -1, name: "ORCANE" }
+  ];
+  gameT = performance.now();
+  loopGame();
+}
+$("#exitGame").onclick = exitGame;
+function exitGame() {
+  state.running = false; cancelAnimationFrame(gameRAF);
+  gv.classList.remove("on");
+  $("#launcherRoot").style.display = "block";
+  renderPage();
+}
+function buildTouchLayer() {
+  const L = $("#touchLayer"); L.innerHTML = "";
+  const rect = gv.getBoundingClientRect();
+  const u = Math.min(rect.width, rect.height);
+  state.layout.controls.forEach(c => {
+    if (!c.visible) return;
+    const d = el("div", c.analog ? "stick" : "btn");
+    const size = c.r * u * 2;
+    d.style.width = size + "px"; d.style.height = size + "px";
+    d.style.left = (c.x * 100) + "%"; d.style.top = (c.y * 100) + "%";
+    d.style.opacity = state.layout.opacity;
+    d.dataset.id = c.id;
+    if (c.analog) {
+      d.appendChild(el("div", "nub"));
+      d.addEventListener("pointerdown", (e) => { d.setPointerCapture(e.pointerId); touchStick(e, d, true); });
+      d.addEventListener("pointermove", (e) => { if (e.buttons || e.pressure > 0) touchStick(e, d, true); });
+      d.addEventListener("pointerup", (e) => { d.classList.remove("on"); touchStick(e, d, false); });
+      d.addEventListener("pointercancel", (e) => { d.classList.remove("on"); touchStick(e, d, false); });
+    } else {
+      d.textContent = NAMES[c.id] || "?";
+      d.addEventListener("pointerdown", (e) => { d.setPointerCapture(e.pointerId); d.classList.add("on"); gamePad.buttons |= c.mask; pressJump(c); });
+      d.addEventListener("pointerup", () => { d.classList.remove("on"); gamePad.buttons &= ~c.mask; });
+      d.addEventListener("pointercancel", () => { d.classList.remove("on"); gamePad.buttons &= ~c.mask; });
+    }
+    L.appendChild(d);
+  });
+  if (!state.prefs.touch || (state.pads.length && state.prefs.autoHide)) L.style.display = "none";
+  else L.style.display = "block";
+}
+function touchStick(e, d, active) {
+  if (!active) {
+    const nub = d.querySelector(".nub");
+    if (nub) { nub.style.left = "28%"; nub.style.top = "28%"; }
+    if (d.dataset.id === "stick") { gamePad.lx = 0; gamePad.ly = 0; }
+    return;
+  }
+  const r = d.getBoundingClientRect();
+  let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+  let dy = -(e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  if (Math.hypot(dx, dy) > 1) { const m = Math.hypot(dx, dy); dx /= m; dy /= m; }
+  // puerta octogonal como en la app
+  const oct = Math.max(Math.abs(dx), Math.abs(dy)) * 0.7654 + Math.min(Math.abs(dx), Math.abs(dy)) * 0.4142;
+  if (oct > 1) { dx /= oct; dy /= oct; }
+  const nub = d.querySelector(".nub");
+  if (nub) { nub.style.left = (28 + dx * 22) + "%"; nub.style.top = (28 - dy * 22) + "%"; }
+  if (d.dataset.id === "stick") { gamePad.lx = dx; gamePad.ly = dy; }
+  d.classList.add("on");
+}
+function pressJump(c) {
+  if (c.id !== "btn_a" && c.id !== "btn_b") return;
+  const f = fighters[0];
+  if (f.y >= 0.779) { f.vy = -0.030; if (c.id === "btn_b") f.dash = 0.22; }
+}
+
+function loopGame(now) {
+  if (!state.running) return;
+  const dt = Math.min(50, now - gameT); gameT = now;
+  const { w, h } = fitCanvas(gcv);
+  const u = Math.min(w, h);
+  const skip = state.prefs.frameSkip;
+  state.steps = 59 + Math.round(Math.sin(now / 700) * 1);
+  state.draws = skip === 0 ? state.steps : Math.max(30, Math.round(state.steps * (skip === 1 ? 0.55 : 0.38)));
+  gctx.clearRect(0, 0, w, h);
+  const g = gctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#1b1f42"); g.addColorStop(0.72, "#232a52"); g.addColorStop(1, "#0b0d1e");
+  gctx.fillStyle = g; gctx.fillRect(0, 0, w, h);
+  // fondo parallax
+  for (let i = 0; i < 5; i++) {
+    const x = ((i * 0.27 + (now / 90000) % 1) % 1) * w;
+    gctx.fillStyle = `rgba(76,194,255,${0.05 + i * 0.01})`;
+    gctx.beginPath(); gctx.arc(x, h * 0.3, u * (0.16 + i * 0.03), 0, Math.PI * 2); gctx.fill();
+  }
+  // escenario
+  gctx.fillStyle = "#123a56"; gctx.fillRect(0, h * 0.80, w, h * 0.20);
+  gctx.fillStyle = "#1d3f5c"; gctx.fillRect(w * 0.08, h * 0.62, w * 0.18, 6);
+  gctx.fillRect(w * 0.74, h * 0.62, w * 0.18, 6);
+  gctx.fillStyle = "#2a5b7e"; gctx.fillRect(w * 0.34, h * 0.80, w * 0.32, 4);
+  // efectos reducidos: menos partículas
+  const n = state.prefs.reducedFx ? 6 : 26;
+  for (let i = 0; i < n; i++) {
+    const t = (now / 1200 + i * 0.37) % 1;
+    gctx.fillStyle = `rgba(255,255,255,${(state.prefs.reducedFx ? 0.08 : 0.16) * (1 - t)})`;
+    gctx.fillRect(((i * 0.137) % 1) * w, h * (0.15 + t * 0.6), 2, 2);
+  }
+  // personajes
+  fighters.forEach((f, i) => {
+    if (i === 0) {
+      if (Math.abs(gamePad.lx) > 0.15) { f.x += gamePad.lx * dt * 0.00022; f.facing = Math.sign(gamePad.lx) || 1; }
+      f.vy += dt * 0.00009;
+      f.y += f.vy;
+      if (f.y > 0.78) { f.y = 0.78; f.vy = 0; }
+      f.x = Math.max(0.06, Math.min(0.94, f.x));
+    } else {
+      // rival tonto: va y viene
+      f.x = 0.60 + Math.sin(now / 1600) * 0.10;
+    }
+    const px = f.x * w, py = f.y * h;
+    gctx.fillStyle = "rgba(0,0,0,.35)";
+    gctx.beginPath(); gctx.ellipse(px, h * 0.79, u * 0.03, u * 0.008, 0, 0, Math.PI * 2); gctx.fill();
+    drawFighter(gctx, px, py, u * 0.026, f.col);
+    // aura si ataca
+    if (i === 0 && (gamePad.buttons & 0x2000)) {
+      gctx.strokeStyle = "rgba(255,200,120,.7)"; gctx.lineWidth = 3;
+      gctx.beginPath(); gctx.arc(px, py - u * 0.01, u * 0.05 + Math.sin(now / 60) * 4, 0, Math.PI * 2); gctx.stroke();
+    }
+    gctx.fillStyle = "rgba(233,236,255,.8)";
+    gctx.font = `600 ${Math.max(8, u * 0.022)}px ui-monospace`;
+    gctx.textAlign = "center";
+    gctx.fillText(f.name, px, py + u * 0.06);
+  });
+  // HUD como el del port
+  $("#gameHud").textContent = state.prefs.showFps
+    ? `JUEGO ${state.steps} DIBUJO ${state.draws}  ${state.steps < 55 ? "[CPU-bound]" : ""}\nheap ${state.heapMb} MiB · ${state.prefs.reducedFx ? "FX reducidos" : "FX completos"}`
+    : "";
+  // pausa simulada con START
+  if (gamePad.buttons & 0x0010) { gamePad.buttons &= ~0x0010; toastS("Menú de pausa (START)"); }
+  gameRAF = requestAnimationFrame(loopGame);
+}
+window.addEventListener("keydown", (e) => {
+  if (!state.running) return;
+  if (["ArrowLeft", "ArrowRight", "ArrowUp"].includes(e.key)) {
+    e.preventDefault();
+    gamePad.lx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+    if (e.key === "ArrowUp" && fighters[0] && fighters[0].y >= 0.779) fighters[0].vy = -0.030;
+  }
+});
+window.addEventListener("keyup", () => { gamePad.lx = 0; });
+
+/* ============================================================
+   Aviso flotante
+   ============================================================ */
+let toastEl = null, toastT = 0;
+function toastS(msg) {
+  if (!toastEl) {
+    toastEl = el("div", null, "");
+    toastEl.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#23264a;color:#fff;" +
+      "padding:9px 14px;border-radius:12px;font-size:12px;border:1px solid #3b4070;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.4);transition:.2s";
+    document.body.appendChild(toastEl);
+  }
+  toastEl.textContent = msg;
+  toastEl.style.opacity = "1"; toastEl.style.bottom = "30px";
+  clearTimeout(toastT);
+  toastT = setTimeout(() => { toastEl.style.opacity = "0"; toastEl.style.bottom = "18px"; }, 1700);
+}
+
+/* ============================================================
+   Arranque
+   ============================================================ */
+function tickClock() {
+  const d = new Date();
+  $("#clock").textContent = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
+setInterval(tickClock, 20000); tickClock();
+
+drawTabs(); renderPage(); renderCtx(); renderAddBtns(); renderLegend(); paintEditor();
+window.addEventListener("resize", () => { paintEditor(); if (state.running) buildTouchLayer(); });
+</script>
+</body>
+</html>

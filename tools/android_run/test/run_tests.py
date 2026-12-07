@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Pruebas del port de Android en el PC, sin NDK ni telefono.
+
+Recrea las cabeceras de mentira del NDK en tools/android_run/mock/ (GLES3, EGL, OpenSLES, android/log,
+jni, ANativeWindow), compila todos los modulos del port con gcc del host (-D__ANDROID__) y ejecuta
+tools/android_run/test/ar_test.c: arena de 4 GiB, heap, cadenas cp1252, VFS de mods y prioridad,
+Workshop, entrada (tactil/mando y auto-ocultado), tabla COM y D3D11CreateDevice.
+
+Uso: python3 tools/android_run/test/run_tests.py [-q]     (desde la raiz del repo)
+"""
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUN = os.path.dirname(HERE)                 # tools/android_run
+REPO = os.path.dirname(os.path.dirname(RUN))
+MOCK = os.path.join(RUN, "mock")
+CPP = os.path.join(RUN, "cpp")
+CC = os.environ.get("CC", "cc")
+
+def check_mocks():
+    """Las cabeceras de mentira se guardan en tools/android_run/mock (ver su README)."""
+    need = ["jni.h", "android/log.h", "android/native_window.h", "android/native_window_jni.h",
+            "EGL/egl.h", "GLES3/gl3.h", "SLES/OpenSLES.h"]
+    missing = [n for n in need if not os.path.isfile(os.path.join(MOCK, n))]
+    if missing:
+        sys.exit("faltan cabeceras en tools/android_run/mock: " + ", ".join(missing))
+
+
+def link_app(out):
+    """Enlaza todos los modulos + stubs (sin codigo del juego) como una .so de Android en el PC y comprueba
+    que existen los simbolos JNI que declara NativeBridge.java."""
+    stubs = os.path.join(HERE, "stubs_host.c")
+    srcs = [os.path.join(CPP, f) for f in sorted(os.listdir(CPP)) if f.endswith(".c")]
+    srcs += [os.path.join(REPO, "tools", f) for f in ("imgload.c", "rt_native.c", "rt_text.c", "rt_engine.c")]
+    so = os.path.join(out, "librivals_test.so")
+    cmd = [CC, "-O2", "-w", "-D__ANDROID__", "-shared", "-fPIC", "-I", os.path.join(REPO, "tools"),
+           "-I", CPP, "-I", MOCK, os.path.join(HERE, "link_app.c"), stubs] + srcs + ["-o", so, "-lpthread", "-lm"]
+    r = subprocess.run(cmd)
+    if r.returncode:
+        sys.exit("fallo al enlazar la app")
+    java = open(os.path.join(REPO, "android", "app", "src", "main", "java", "com", "roa", "android", "NativeBridge.java")).read()
+    import re
+    natives = {n for n in re.findall(r"native\s+\w+\s+(\w+)\s*\(", java) if n.endswith("Native")}
+    syms = subprocess.check_output(["nm", "-D", "--defined-only", so]).decode()
+    have = set(re.findall(r"Java_com_roa_android_NativeBridge_(\w+)", syms))
+    # los metodos de la vista/actividad tambien: solo se comprueba el puente nativo
+    missing = sorted(natives - have)
+    if missing:
+        sys.exit("faltan en C: " + ", ".join(missing))
+    print(f"enlace de la app: ok ({len(have)} funciones JNI, {len(natives)} declaradas en NativeBridge.java)")
+
+
+def over_list(out):
+    """over_list.py (sustituciones del motor, lo que en la Vita hace engine_over.sh) sobre un juego de mentira:
+    comprueba el fragmento de CMake y que con esos -D la funcion del juego queda como orig_XXXX y las llamadas
+    internas se van con ella, mientras que desde otro archivo f_XXXX sigue siendo la del port."""
+    game = os.path.join(out, "over_game")
+    os.makedirs(game, exist_ok=True)
+    for f in os.listdir(game):
+        os.remove(os.path.join(game, f))
+    with open(os.path.join(game, "t00001.c"), "w") as fo:
+        fo.write('#include "x86rt.h"\n\n/*FN*/\n'
+                 'uint64_t f_5553410(uint32_t esp, uint32_t ecx, uint32_t edx) {\n'
+                 '  return f_55576c0(esp, ecx, edx) + 7u;\n}\n\n/*FN*/\n'
+                 'uint64_t f_46c8250(uint32_t esp, uint32_t ecx, uint32_t edx) { return 2u; }\n')
+    with open(os.path.join(game, "dispatch.c"), "w") as fo:
+        fo.write('#include "x86rt.h"\n')
+    r = subprocess.run([sys.executable, os.path.join(RUN, "over_list.py"),
+                        os.path.join(REPO, "tools"), CPP, game], capture_output=True, text=True)
+    frag = os.path.join(game, "engine_over.cmake")
+    txt = open(frag).read() if os.path.isfile(frag) else ""
+    # variables por nombre de archivo (asi CMake no depende de como normalice la ruta de work/)
+    if 'set(RIVALS_OVER_t00001 "f_5553410=orig_5553410")' not in txt:
+        sys.exit("over_list: no renombra f_5553410\n" + r.stdout + r.stderr)
+    if "f_46c8250=orig_46c8250" in txt:
+        sys.exit("over_list: los efectos que envuelve port_opts.c no se renombran")
+    if any(os.sep in l for l in txt.splitlines() if l.startswith("set(")):
+        sys.exit("over_list: el fragmento lleva rutas (deberia ir por nombre de archivo)")
+    if not r.returncode:  # con el juego de mentira faltan las demas: tiene que protestar
+        sys.exit("over_list: no avisa de las funciones que no estan en el juego")
+    obj = os.path.join(out, "over_t00001.o")
+    cmd = [CC, "-c", "-O2", "-w", "-D__ANDROID__", "-I", os.path.join(REPO, "tools"), "-I", CPP,
+           "-Df_5553410=orig_5553410", "-Df_46c8250=orig_46c8250", os.path.join(game, "t00001.c"), "-o", obj]
+    if subprocess.run(cmd).returncode:
+        sys.exit("over_list: el codigo traducido no compila con el renombrado")
+    have = subprocess.check_output(["nm", "--defined-only", obj]).decode()
+    if "orig_5553410" not in have or "orig_46c8250" not in have or " T f_" in have:
+        sys.exit("over_list: los simbolos del juego no quedaron como orig_XXXX")
+    # el parser de over_list.py tiene que ver exactamente las f_XXXX que define el port en Android (nm)
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("over_list", os.path.join(RUN, "over_list.py"))
+    ov = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ov)
+    seen = ov.engine_names(os.path.join(REPO, "tools"), CPP)
+    real = set()
+    for src in ("rt_engine.c", os.path.join(CPP, "port_opts.c")):
+        o = os.path.join(out, os.path.basename(src) + ".o")
+        c = [CC, "-c", "-O2", "-w", "-D__ANDROID__", "-I", os.path.join(REPO, "tools"), "-I", CPP,
+             os.path.join(REPO, "tools", src) if "/" not in src else src, "-o", o]
+        if subprocess.run(c).returncode:
+            sys.exit("over_list: no compila " + src)
+        for line in subprocess.check_output(["nm", "--defined-only", o]).decode().splitlines():
+            sym = line.split()[-1]
+            if sym.startswith("f_") and len(sym) > 8:
+                real.add(sym[2:])
+    if seen != real:
+        sys.exit(f"over_list: el parser y nm no coinciden: sobran {sorted(seen - real)}, faltan {sorted(real - seen)}")
+    print(f"sustituciones del motor: ok ({len(real)} funciones, renombrado por archivo como engine_over.sh)")
+
+
+def main():
+    check_mocks()
+    out = os.path.join(REPO, "work")
+    os.makedirs(out, exist_ok=True)
+    mods = ["runtime", "arena", "mods", "input", "port_opts", "com_tables", "com", "gfx_gles",
+            "audio_sles", "imports_kernel32", "imports_files", "imports_user32", "imports_threads",
+            "imports_locale", "imports_ext"]
+    srcs = [os.path.join(CPP, m + ".c") for m in mods]
+    srcs += [os.path.join(REPO, "tools", "imgload.c")]
+    exe = os.path.join(out, "ar_test")
+    cmd = [CC, "-O2", "-g", "-Wall", "-Wextra", "-Wno-unused-parameter", "-D__ANDROID__",
+           "-I", os.path.join(REPO, "tools"), "-I", CPP, "-I", MOCK,
+           os.path.join(HERE, "ar_test.c")] + srcs + ["-o", exe, "-lpthread", "-lm"]
+    r = subprocess.run(cmd)
+    if r.returncode:
+        sys.exit("fallo al compilar las pruebas")
+    link_app(out)
+    over_list(out)
+    r = subprocess.run([exe])
+    sys.exit(r.returncode)
+
+
+if __name__ == "__main__":
+    main()

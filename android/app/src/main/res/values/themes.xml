@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Aether" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#FF7A1A</item>
+        <item name="colorSecondary">#4CC2FF</item>
+        <item name="android:statusBarColor">#00000000</item>
+    </style>
+    <style name="Theme.Aether.Fullscreen" parent="Theme.Aether">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

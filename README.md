@@ -94,10 +94,26 @@ Comprobados en la consola: START, ✕, ○, □ y la cruceta. Sticks, L, R, △ 
 
 **Opciones del port: SELECT + START** durante el juego. Se elige cuántos fotogramas se dibujan cuando va lento (siempre, 1 de 2 o 1 de 3; la partida va más rápida y la imagen menos fluida), efectos completos o reducidos (sin humo, polvo ni nubes) y el contador. Se guardan en la tarjeta.
 
+### Android
+
+El mismo juego traducido corre también en **Android** (arm64-v8a y armeabi-v7a) con una capa nativa aparte
+(`tools/android_run/`) sobre **GLES 3** y **OpenSL ES**, con táctil y mando de Xbox, y una app propia,
+**Aether Launcher**: valida tu copia de Steam, gestiona mods con prioridad, importa carpetas o ZIP y edita
+la posición de los controles en pantalla.
+
+- Estado: capa nativa completa, probada y **enlazada entera** en el PC (`python3
+  tools/android_run/test/run_tests.py`, 428 comprobaciones + enlace de los 15 módulos y sus símbolos JNI);
+  app escrita y pendiente de compilar con el NDK; **nada probado aún en un móvil**.
+- Compilar: `bash tools/android_run/build.sh --datos "<carpeta de Rivals of Aether>"` (el APK con motor es
+  privado: lleva código traducido de tu copia).
+- Detalles y límites: [docs/ANDROID.md](docs/ANDROID.md). Vista previa interactiva de la interfaz:
+  [docs/android_preview/index.html](docs/android_preview/index.html).
+
 ### Documentación
 
 - [Roadmap, estado y medidas](docs/ROADMAP.md)
 - [Traductor x86 → C](docs/TRADUCTOR.md) · [Runtime nativo](docs/RUNTIME_NATIVO.md)
+- [Port de Android](docs/ANDROID.md) · [Vista previa de la app](docs/android_preview/index.html)
 - [Viabilidad inicial](docs/VIABILIDAD.md) · [Recursos](docs/RECURSOS.md)
 
 ### Créditos
@@ -129,6 +145,16 @@ Comprobados en la consola: START, ✕, ○, □ y la cruceta. Sticks, L, R, △ 
 | Vita-to-Vita play (ad hoc, LAN, Internet) | ⬜ At the end of the project |
 
 Measured with the CPU at 444 MHz. The CPU is the bottleneck; the goal is 60 fps.
+
+### Android
+
+The same translated game also runs on **Android** (arm64-v8a / armeabi-v7a) through a separate native layer
+(`tools/android_run/`) on **GLES 3** and **OpenSL ES**, with touch and Xbox controllers, plus an
+**Aether Launcher** app (Steam-copy validator, priority-ordered mod manager, folder/ZIP import, on-screen
+control editor). Build with `bash tools/android_run/build.sh --datos "<Rivals of Aether folder>"`; see
+[docs/ANDROID.md](docs/ANDROID.md) (Spanish) and the interactive preview in
+[docs/android_preview/index.html](docs/android_preview/index.html). The native layer passes 428 host
+checks; **nothing has been run on a phone yet**.
 
 ### 🤖 100 % vibecoded
 

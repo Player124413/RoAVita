@@ -405,7 +405,7 @@ FN(559c800) {
 }
 #endif
 
-#ifndef __vita__
+#ifndef RV_PORT
 /* Arnes de PC: que reservas de la CRT (> 512 bytes) siguen vivas y quien las pidio (tamano y linea de GML). h2_leak(0) apunta el estado; h2_leak(1) lista lo que ha crecido desde entonces (H2_LEAK). */
 #include <stdio.h>
 void h2_log(const char *fmt, ...);

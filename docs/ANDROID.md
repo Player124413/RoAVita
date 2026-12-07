@@ -1,0 +1,146 @@
+# Rivals of Aether en Android
+
+Port nativo del mismo juego traducido que la Vita (`tools/vita_run/`), pero para Android: **GLES 3** en vez
+de vitaGL, **OpenSL ES** en vez de sceAudio, **táctil + XInput** en vez de botones de la Vita, y una app
+propia (**Aether Launcher**) para validar el juego, gestionar mods y disenar los controles.
+
+> Vista previa de la interfaz: [`docs/android_preview/index.html`](android_preview/index.html) (un solo
+> archivo, se abre en cualquier navegador; simula la app, el editor de controles y la partida con el HUD
+> del port).
+
+- **Estado**: capa nativa completa, probada y **enlazada entera** en el PC como `.so` (428 comprobaciones,
+  0 fallos; las 25 funciones JNI existen); app de Android escrita y pendiente de compilar con el NDK real;
+  **nada probado aun en un movil**.
+- **Solo la copia legal de Steam** (App 383980, build 18481652). Nada derivado del juego entra en el
+  repositorio ni en un APK publico: el APK que se comparte no lleva motor y la app lo dice.
+
+## Como se reparte el trabajo
+
+| Pieza | Directorio | Que hace |
+|---|---|---|
+| Capa nativa | `tools/android_run/cpp/` | Windows/D3D11 falsos sobre GLES3, memoria de 32 bits, mods, audio, entrada, JNI |
+| App | `android/` | Aether Launcher (Java) + `SurfaceView` del juego + controles tactiles |
+| Herramientas | `tools/android_run/*.py`, `build.sh` | Traducir, cortar datos, generar recursos y compilar el APK |
+| Pruebas | `tools/android_run/test/` | Compila el port en el PC con cabeceras de mentira y lo ejecuta |
+| Mock del NDK | `tools/android_run/mock/` | Solo para compilar en el PC (con el NDK real no se usa) |
+
+## Estado por modulo
+
+| Modulo | Contenido | Estado |
+|---|---|---|
+| `runtime.c` | log a logcat y `run.txt`, `ar_time_us`, configuracion, pila temporal del host | ✅ PC |
+| `arena.c` | arena de 4 GiB (arm64) o punteros reales (v7a), heap por potencias de dos, handles, cp1252 | ✅ PC |
+| `mods.c` | VFS de mods con prioridad, `..` rechazado, Workshop, rutas `C:\...` → app | ✅ PC |
+| `input.c` | tactil + 4 mandos, remap, short hop, XInput imaginario | ✅ PC |
+| `gfx_gles.c` | 4 programas GLSL, LRU de paginas `.rvt/.rvz`, shaders del juego, HUD | ✅ PC (compila) |
+| `audio_sles.c` | mezclador de 32 voces PCM16, 48 kHz, 3 buffers de 384 tramas (~8 ms) | ✅ PC (compila) |
+| `com.c` + `com_tables.c` | D3D11/DXGI nulos: 71 interfaces, 1216 metodos, dibujo real | ✅ PC |
+| `imports_*.c` | kernel32, user32, archivos, hilos, locale, DLL falsas (steam, xinput, Workshop) | ✅ PC |
+| `port_opts.c` | frame-skip con deuda de tiempo, 12 efectos, contadores | ✅ PC |
+| `main_jni.c` | JNI, EGL en su hilo, pila emulada de 8 MiB, arranque de la CRT | ✅ compila y enlaza |
+| `android/` | Launcher, validador, mod manager, editor de controles, monitor de mando | ⬜ sin compilar |
+
+## Que hace el Launcher
+
+- **Juego** — `GameValidator` comprueba que estan `RivalsofAether.exe`, `data.win` y los `audiogroup*.dat`,
+  y compara tamano y SHA-256 con la build probada (avisa, pero deja intentarlo, con otra).
+  **Importar**: Android 11+ no deja que una app lea `Android/data` de otra, asi que el Launcher pide el
+  permiso «Acceso a todos los archivos» (el dueno del telefono lo concede en Ajustes) y la copia la hace el
+  motor (`importFromStorageNative`), que si es dueno de su carpeta. Copia exe, data.win, audiogroups, las
+  DLL de OpenAL, `tex/` y `shdr/`, sin re-copiar lo que ya esta entero (se puede reanudar). Tambien hay
+  ruta SAF (selector de carpetas/archivos) y ZIP para lo que el selector si deja ver.
+- **Mods** — cada carpeta es un mod; `mod.json` da nombre/autor/descripcion. Prioridad con flechas: es el
+  orden de `enabled_mods` que aplica `mods.c` (el primero que trae el archivo gana). Importar una carpeta
+  de mod y montar el Workshop (`workshop/content/383980/<id>`).
+- **Controles** — tactil on/off, opacidad, ocultar al conectar un mando, y un **editor a pantalla completa**
+  (arrastrar, cambiar tamano, ocultar, anadir/quitar controles) que guarda el JSON del diseno.
+- **Graficos** — dibujo (60 fps / 1 de 2 / 2 de 3), efectos reducidos, contador, texturas `.rvt/.rvz`,
+  16:9 o estirar, filtro nearest/lineal, audio y volumen.
+- **Jugar** — lanza el motor. Con mando: `START` abre la pausa (seguir, ajustes rapidos, editar controles,
+  salir). El mando y el tactil se pueden mezclar en caliente.
+
+## Anatomia del motor en Android
+
+```
+SurfaceView ──setSurface──► main_jni.c ──ANativeWindow_fromSurface──► EGL (hilo del juego)
+                                │
+                                ├─ ar_arena_init(): 4 GiB PROT_NONE (arm64); P(a)=base+a
+                                ├─ imgload.c: imagen del .exe reubicada (sin .text: su hueco es heap)
+                                ├─ imp_init(): IAT ficticia -> imports_*.c
+                                ├─ pila emulada de 8 MiB en la arena; fs:[4]/[8]; fs:[0x18]
+                                └─ dispatch(entry)(): punto de entrada de la CRT traducida
+```
+
+- **arm64-v8a**: direcciones invitadas de 32 bits dentro de una arena reservada; `P(a)` es una suma.
+  4 GiB de espacio virtual, RAM real solo lo que el juego toca (se compromete al pedir).
+- **armeabi-v7a**: los punteros del juego ya son reales; solo se sustituye el heap.
+- **D3D11**: el juego cree tener un dispositivo con 71 interfaces; cada metodo es una entrada de la tabla
+  `com_methods[]` que genera `gen_com_android.py` a partir de las cabeceras de MinGW-w64. `Present()` hace
+  `eglSwapBuffers`.
+- **Hilos**: la app tiene su hilo de interfaz, el de entrada y **un** hilo de juego que tambien dibuja; el
+  contexto EGL es suyo. Es el mismo modelo de un solo hilo que ya usa la version de la Vita.
+- **Motor sustituido**: `rt_engine.c` y `port_opts.c` redefinen 21 funciones calientes (colisiones, siluetas
+  de sprites, `CDS_Map::Find`, el paso del bucle principal) con el mismo nombre `f_XXXX` que las traducidas.
+  En la Vita, `engine_over.sh` renombra la original a `orig_XXXX` con objcopy sobre su `.o`. En Android no hay
+  objcopy en el camino de CMake: `tools/android_run/over_list.py` busca quien define cada `f_XXXX` en
+  `work/` y deja `work/engine_over.cmake` con un `-Df_XXXX=orig_XXXX` **solo para ese archivo**, que es
+  exactamente lo que hace `--redefine-syms` sobre ese objeto. Si al juego le falta alguna, la compilacion
+  para (igual que `engine_over.sh`). `build.sh` lo ejecuta ya al terminar de traducir, y CMake lo repite al
+  configurar (asi tambien funciona abriendo `android/` con Android Studio).
+- **Audio**: el juego carga `OpenAL32.dll` en tiempo de ejecucion; `imports_ext.c` responde a
+  `alGenSources/alSourcei/alBufferData/alSourcePlay/...` con 64 voces y `audio_sles.c` las mezcla sobre
+  OpenSL ES (3 buffers de 384 tramas, ~8 ms). Sin OpenAL real: si falta algo, suena el silencio y el juego
+  sigue, en vez de pararse.
+
+## Datos: lo mismo que la Vita
+
+Android reaprovecha `datacut.py`, `texconv.py` y `shdrconv.py` de `tools/vita_run/`: `data.win` recortado y
+con las paginas ligeras de un bit, texturas `.rvt`/`.rvz` y shaders `shdr/<fnv>.txt`. La diferencia es
+donde viven: en el telefono, en la carpeta privada de la app (`Android/data/com.roa.android/files`), no
+dentro del APK.
+
+## Compilar
+
+Requiere SDK + NDK (r26+), JDK 17, gradle, python3 con numpy y Pillow, y **tu** copia de Steam.
+
+```bash
+# solo la app (sin motor): para tocar la interfaz
+bash tools/android_run/build.sh
+
+# app + motor + datos, todo privado en work/
+bash tools/android_run/build.sh --datos "/ruta/a/Rivals of Aether"
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+El primer paso tarda: traduce el `.exe` entero (`tools/x86all.py`, como en la Vita) y compila ~1 GB de C
+para una o dos ABIs. `build.sh` se salta lo que ya esta hecho (`work/dispatch.c` mas nuevo que el `.exe`). Al terminar la
+traduccion comprueba las sustituciones del motor (`over_list.py`): 21 funciones de `rt_engine.c` y
+`port_opts.c` tienen que tener su original en el codigo traducido.
+
+## Probar sin telefono
+
+```bash
+python3 tools/android_run/test/run_tests.py
+```
+
+1. Compila los 15 modulos de `cpp/` con gcc del PC (`-D__ANDROID__`) y las cabeceras de mentira de
+   `tools/android_run/mock/`.
+2. **Enlaza todos los modulos** como `.so` (sin el codigo del juego, con `test/stubs_host.c` y
+   `test/link_app.c`) y comprueba que existen las funciones JNI que declara `NativeBridge.java`: asi un
+   desajuste entre Java y C se ve aqui, no en el movil.
+3. Ejecuta `test/ar_test.c`: arena, heap, cadenas, `imgload`, VFS y prioridad de mods, Workshop, entrada y
+   short hop, tabla COM y `D3D11CreateDevice` (**428 comprobaciones**).
+4. Prueba `over_list.py` con un juego de mentira y verifica que el renombrado a `orig_XXXX` solo toca el
+   archivo de la funcion (las llamadas desde otros archivos siguen yendo al port).
+
+## Limites conocidos
+
+- **Sin probar en hardware.** Hasta que se pruebe en un movil, el estado real es "compila y pasa las
+  pruebas del PC". Los fps, el calor y el consumo no se pueden estimar de aqui.
+- **Un hilo de logica.** Como la Vita: si algun mod usa hilos de verdad, solo puede haber uno ejecutando
+  codigo del juego.
+- **Builds fijas.** Las direcciones del codigo traducido son las de la build 18481652. Otra build avisa y
+  casi seguro falla.
+- **Sin online ni Workshop de verdad**: el Workshop se monta como carpeta local; el online queda fuera, como
+  en la Vita.
+- **armeabi-v7a** compila, pero la arena no existe alli: el limite es la RAM real del telefono.

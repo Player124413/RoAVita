@@ -13,7 +13,10 @@
 #include <psp2/kernel/sysmem.h>
 #endif
 
-uint32_t g_esp, g_delta, g_fs[16], g_fpucw = 0x27F;
+uint32_t g_esp, g_delta, g_fs[16], g_fs_addr, g_fpucw = 0x27F;
+#if defined(__LP64__) || defined(_LP64)
+uintptr_t g_mem_base;
+#endif
 double g_fpr[8];
 uint32_t g_ftop, g_fsw;
 static FILE *out;

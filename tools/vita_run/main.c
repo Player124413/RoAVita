@@ -22,7 +22,7 @@
 
 #define DIR "ux0:data/rivals/"
 
-uint32_t g_esp, g_fs[16], g_fpucw = 0x27F;
+uint32_t g_esp, g_fs[16], g_fs_addr, g_fpucw = 0x27F;
 double g_fpr[8];
 uint32_t g_ftop, g_fsw;
 

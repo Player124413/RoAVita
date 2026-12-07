@@ -1,0 +1,105 @@
+# Requisitos del port de Android: un solo NDK, sin dependencias externas.
+# Todo lo que deriva del juego (codigo, paginas de textura, shaders convertidos) vive en work/ y no entra
+# en el APK publico: el usuario copia su copia legal de Steam con tools/android_run/build.sh --datos.
+cmake_minimum_required(VERSION 3.18)
+project(rivals_android C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
+add_compile_options(-O2 -ffast-math -fno-strict-aliasing -w -D__ANDROID__)
+if (CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
+    add_compile_options(-march=armv8-a)
+elseif (CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
+    add_compile_options(-march=armv7-a -mfpu=neon -mfloat-abi=softfp)
+endif()
+
+# el codigo traducido solo entra si existe: asi `gradle assembleDebug` sin work/ sigue funcionando
+if (NOT RIVALS_GAME_DIR)
+    set(RIVALS_GAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../work")
+endif()
+# siempre normalizada: build.gradle la pasa con new File(rootDir,"../work").absolutePath, que deja el ".."
+# dentro. over_list.py escribe rutas ya resueltas y set_source_files_properties compara el texto tal cual.
+get_filename_component(RIVALS_GAME_DIR "${RIVALS_GAME_DIR}" ABSOLUTE)
+set(GAME_SRC)
+if (EXISTS "${RIVALS_GAME_DIR}/dispatch.c")
+    # CONFIGURE_DEPENDS: si build.sh genera mas trozos, la siguiente compilacion los coge sin tocar nada
+    file(GLOB GAME_C CONFIGURE_DEPENDS "${RIVALS_GAME_DIR}/*.c")   # dispatch.c y los trozos tNNNN.c / kNNNNN.c
+    list(FILTER GAME_C EXCLUDE REGEX "/dispatch\\.c$")
+    set(GAME_SRC "${RIVALS_GAME_DIR}/dispatch.c" ${GAME_C})
+    message(STATUS "motor con el juego: ${RIVALS_GAME_DIR} (${GAME_C} trozos)")
+else()
+    message(WARNING "sin ${RIVALS_GAME_DIR}/dispatch.c: el APK se compila SIN motor (solo Launcher)")
+endif()
+
+# --- funciones del motor sustituidas (equivale a tools/engine_over.sh con objcopy en la Vita) ---
+# rt_engine.c y port_opts.c definen f_XXXX con el nombre de una funcion traducida. La del juego se renombra a
+# orig_XXXX SOLO en el archivo que la define (un -D por archivo: mismo efecto que --redefine-syms sobre ese .o),
+# y las llamadas desde otros archivos siguen yendo a la version del port, igual que en la Vita.
+# over_list.py deja engine_over.cmake con esos set_source_files_properties.
+if(GAME_C)
+    # python3 en Linux/macOS; en Windows el lanzador suele ser python o py -3
+    if(NOT RIVALS_PYTHON)
+        set(RIVALS_PYTHON python3)
+        execute_process(COMMAND ${RIVALS_PYTHON} --version RESULT_VARIABLE _py_rc OUTPUT_QUIET ERROR_QUIET)
+        if(NOT _py_rc EQUAL 0)
+            execute_process(COMMAND python --version RESULT_VARIABLE _py_rc OUTPUT_QUIET ERROR_QUIET)
+            if(_py_rc EQUAL 0)
+                set(RIVALS_PYTHON python)
+            else()
+                execute_process(COMMAND py -3 --version RESULT_VARIABLE _py_rc OUTPUT_QUIET ERROR_QUIET)
+                if(_py_rc EQUAL 0)
+                    set(RIVALS_PYTHON py -3)
+                else()
+                    message(FATAL_ERROR "falta python3 (lo usa over_list.py para las sustituciones del motor)")
+                endif()
+            endif()
+        endif()
+    endif()
+    execute_process(COMMAND ${RIVALS_PYTHON} "${CMAKE_CURRENT_SOURCE_DIR}/../over_list.py"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/../.." "${CMAKE_CURRENT_SOURCE_DIR}" "${RIVALS_GAME_DIR}"
+                    RESULT_VARIABLE _over_rc OUTPUT_VARIABLE _over_out ERROR_VARIABLE _over_err)
+    if(NOT _over_rc EQUAL 0)
+        message(FATAL_ERROR "over_list.py: ${_over_err}")
+    endif()
+    message(STATUS "${_over_out}")
+    include("${RIVALS_GAME_DIR}/engine_over.cmake")
+    # se empareja por nombre de archivo, no por ruta: Gradle pasa ../work sin normalizar y Python otra forma
+    foreach(_g ${GAME_C})
+        get_filename_component(_gb "${_g}" NAME_WE)
+        if(DEFINED RIVALS_OVER_${_gb})
+            set_source_files_properties("${_g}" PROPERTIES COMPILE_DEFINITIONS "${RIVALS_OVER_${_gb}}")
+        endif()
+    endforeach()
+endif()
+
+add_library(rivals SHARED
+    # capa del port (este directorio)
+    ${CMAKE_CURRENT_SOURCE_DIR}/runtime.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/arena.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/mods.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/input.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/port_opts.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/com.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/com_tables.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/gfx_gles.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/audio_sles.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/imports_kernel32.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/imports_files.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/imports_user32.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/imports_threads.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/imports_locale.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/imports_ext.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/main_jni.c
+    # compartido con el arnes de PC y la Vita (tools/)
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../imgload.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../rt_native.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../rt_text.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../rt_engine.c
+    # generado por build.sh a partir de la copia del usuario: codigo traducido + tabla dispatch()
+    # (sin work/ solo se compila el Launcher)
+    ${GAME_SRC})
+# RIVALS_GAME_DIR la fija build.sh: <work>/ del usuario (dispatch.c y los trozos del juego ya generados).
+# Por defecto, ../../work junto a tools/ (asi lo deja tools/android_run/build.sh).
+target_include_directories(rivals PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../.. ${RIVALS_GAME_DIR})
+target_link_libraries(rivals log android EGL GLESv3 OpenSLES m)
