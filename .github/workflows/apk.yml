@@ -42,14 +42,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK (platform 35, build-tools 35.0.0, NDK 27)
-        uses: android-actions/setup-android@v3
-
-      - name: NDK 27 y build-tools
+      # Los runners de GitHub traen el SDK de Android ya instalado en /usr/local/lib/android/sdk.
+      # No se usa android-actions/setup-android (fallaba y no aporta nada aqui): solo hay que localizar el
+      # sdkmanager y anadir las piezas que falten.
+      - name: Android SDK + NDK 27
         run: |
-          # setup-android ya deja ANDROID_HOME y el sdkmanager listos para los pasos siguientes.
-          sdkmanager --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35'
-          ls "$ANDROID_HOME/ndk/"
+          for d in "$ANDROID_HOME" "$ANDROID_SDK_ROOT" /usr/local/lib/android/sdk; do
+            [ -d "$d/cmdline-tools" ] && SDK="$d" && break
+          done
+          if [ -z "${SDK:-}" ]; then echo "no encuentro el SDK de Android"; ls /usr/local/lib/android || true; exit 1; fi
+          echo "SDK: $SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SM=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -1)
+          echo "sdkmanager: $SM"
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35'
+          ls "$SDK/ndk/"
 
       - name: Gradle
         working-directory: android
@@ -118,13 +127,23 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Los runners de GitHub traen el SDK de Android ya instalado en /usr/local/lib/android/sdk.
+      # No se usa android-actions/setup-android (fallaba y no aporta nada aqui): solo hay que localizar el
+      # sdkmanager y anadir las piezas que falten.
       - name: Android SDK + NDK 27
-        uses: android-actions/setup-android@v3
-
-      - name: NDK 27 y build-tools
         run: |
-          sdkmanager --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35'
-          ls "$ANDROID_HOME/ndk/"
+          for d in "$ANDROID_HOME" "$ANDROID_SDK_ROOT" /usr/local/lib/android/sdk; do
+            [ -d "$d/cmdline-tools" ] && SDK="$d" && break
+          done
+          if [ -z "${SDK:-}" ]; then echo "no encuentro el SDK de Android"; ls /usr/local/lib/android || true; exit 1; fi
+          echo "SDK: $SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SM=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -1)
+          echo "sdkmanager: $SM"
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35'
+          ls "$SDK/ndk/"
 
       # work/ es "codigo del juego" y nunca se sube. Aqui se sustituye por un dispatch.c de mentira MAS
       # las 21 f_XXXX que sustituye rt_engine.c/port_opts.c: asi CMake recorre el camino real (over_list.py,
