@@ -114,7 +114,14 @@ jobs:
           unzip -l "$APK" | grep -E 'lib/|classes.dex' || true
           rm -rf /tmp/apkx && unzip -q "$APK" -d /tmp/apkx
           SO=$(find /tmp/apkx -name '*.so')
-          if [ -z "$SO" ]; then echo "::error title=APK::el APK no trae ninguna libreria nativa"; exit 1; fi
+          if [ -z "$SO" ]; then
+            echo "::error title=APK::el APK no trae ninguna libreria nativa"
+            echo "-- contenido del APK:"; unzip -l "$APK" | head -25
+            echo "-- .cxx (objetos de CMake):"; find android/app/.cxx -name '*.so' 2>/dev/null | head
+            echo "-- build outputs:"; find android/app/build -name '*.so' 2>/dev/null | head
+            echo "-- tareas de CMake en el log:"; grep -iE "externalNativeBuild|cmake|ninja" /tmp/b.log | tail -15
+            exit 1
+          fi
           if ! command -v readelf >/dev/null; then
             echo "::warning::no hay readelf: no se comprueba la alineacion de 16 KiB"
             exit 0
