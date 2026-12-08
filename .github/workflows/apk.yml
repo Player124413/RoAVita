@@ -102,6 +102,12 @@ jobs:
           echo "== compilando el APK, $(date +%T)"
           if ! ./gradlew --no-daemon --console=plain --stacktrace assembleDebug -PversionCode="${{ github.run_number }}" 2>&1 | tee /tmp/b.log; then
             echo "::error title=Gradle assembleDebug::$(grep -E 'error:|FAILURE|What went wrong|Caused by' /tmp/b.log | head -4 | tr '\n' ' | ')"
+            {
+              echo "### Fallo al compilar"
+              echo '```'
+              grep -E 'error:|FAILURE|What went wrong|Caused by|CXX|\.c:' /tmp/b.log | head -30
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           echo "== APK compilado en $(( $(date +%s) - t0 )) s"
@@ -120,6 +126,16 @@ jobs:
             echo "-- .cxx (objetos de CMake):"; find android/app/.cxx -name '*.so' 2>/dev/null | head
             echo "-- build outputs:"; find android/app/build -name '*.so' 2>/dev/null | head
             echo "-- tareas de CMake en el log:"; grep -iE "externalNativeBuild|cmake|ninja" /tmp/b.log | tail -15
+            {
+              echo "### El APK no trae .so"
+              echo '```'
+              unzip -l "$APK" | head -20
+              echo '-- .cxx:'; find android/app/.cxx -name '*.so' 2>/dev/null | head
+              echo '-- build:'; find android/app/build -name '*.so' 2>/dev/null | head
+              echo '-- log de CMake/ninja:'
+              grep -iE "externalNativeBuild|cmake|ninja|C/C\+\+|error" /tmp/b.log | tail -25
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
           if ! command -v readelf >/dev/null; then
