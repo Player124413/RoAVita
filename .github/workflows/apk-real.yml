@@ -127,6 +127,11 @@ jobs:
           fi
           test -f "$RIVALS_DATA/data.win" || { echo "::error title=Juego::falta data.win"; exit 1; }
           ls "$RIVALS_DATA"/audiogroup*.dat >/dev/null 2>&1 || echo "::warning title=Audio::sin audiogroup*.dat: compilara, pero sin sonido"
+          # tex/ y shdr/ se generan de data.win aqui (texconv/shdrconv), asi que no hacen falta en el ZIP;
+          # lo que si se comprueba es que data.win sea el de verdad para poder sacarlas
+          ls -d "$RIVALS_DATA"/tex "$RIVALS_DATA"/shdr >/dev/null 2>&1 \
+            && echo "el ZIP trae tex/ y shdr/ propios: se usaran" \
+            || echo "tex/ y shdr/ se generan de data.win en este workflow"
           # el exe tiene que ser un PE x86: si no, la traduccion falla mas adelante con un struct.error
           # que no dice nada (el comprobador va en un .py aparte: un heredoc dentro de run: | se rompe)
           if ! python3 tools/android_run/check_pe.py "$EXE"; then
@@ -194,6 +199,16 @@ jobs:
               [ "$bad" -eq 0 ] || { echo "::error title=APK::$(basename "$so") sin alinear a 16 KiB"; exit 1; }
             done
           fi
+          # las texturas y shaders convertidos tienen que viajar dentro del APK (assets/tex, assets/shdr):
+          # si no, el juego arranca pero dibuja con el shader basico y sin efectos
+          NT=$(ls /tmp/apkx/assets/tex 2>/dev/null | wc -l)
+          NS=$(ls /tmp/apkx/assets/shdr 2>/dev/null | wc -l)
+          echo "assets: tex=$NT, shdr=$NS"
+          if [ "$NT" -eq 0 ] || [ "$NS" -eq 0 ]; then
+            echo "::error title=APK::el APK no trae tex/ y shdr/ (assets). El juego arrancaria sin graficos convertidos"
+            exit 1
+          fi
+          echo "### Assets: $NT texturas, $NS shaders" >> "$GITHUB_STEP_SUMMARY"
           # el .so tiene que traer el motor de verdad (el APK de stubs pesa la mitad y tiene la mitad de simbolos)
           so=$(find /tmp/apkx -name 'librivals.so' | head -1)
           echo "librivals.so: $(du -h "$so" | cut -f1), $(nm -D --defined-only "$so" | wc -l) simbolos"

@@ -89,6 +89,9 @@ static void egl_stop(void) {
 
 /* --- carpetas: la del juego puede venir de SAF (content://) y se copio a files/game --- */
 static int path_exists(const char *p) { struct stat st; return p && p[0] && stat(p, &st) == 0; }
+static int path_exists_join(const char *dir, const char *name) {
+    char p[1400]; snprintf(p, sizeof p, "%s/%s", dir, name); return path_exists(p);
+}
 static void copy_file(const char *from, const char *to) {
     FILE *a = fopen(from, "rb");
     if (!a) return;
@@ -146,8 +149,11 @@ JNIEXPORT jstring JNICALL Java_com_roa_android_NativeBridge_importFromStorageNat
             "RivalsofAether.exe", "data.win", "OpenAL32.dll", "wrap_oal.dll", "audiere.dll",
             "audiogroup1.dat", "audiogroup2.dat", "audiogroup3.dat", "audiogroup4.dat", "audiogroup5.dat",
             "audiogroup6.dat", "audiogroup7.dat", "audiogroup8.dat", "audiogroup9.dat", "audiogroup_default.dat"};
-        int n = 0;
-        for (unsigned i = 0; i < sizeof MAND / sizeof MAND[0]; i++) n += import_one(s, MAND[i], update);
+        int n = 0, faltan = 0;
+        for (unsigned i = 0; i < sizeof MAND / sizeof MAND[0]; i++) {
+            n += import_one(s, MAND[i], update);
+            if (!path_exists_join(s, MAND[i])) faltan++;
+        }
         char a[1400], b[1400];
         snprintf(a, sizeof a, "%s/tex", s);
         snprintf(b, sizeof b, "%s/tex", g_cfg.game_dir);
@@ -155,7 +161,8 @@ JNIEXPORT jstring JNICALL Java_com_roa_android_NativeBridge_importFromStorageNat
         snprintf(a, sizeof a, "%s/shdr", s);
         snprintf(b, sizeof b, "%s/shdr", g_cfg.game_dir);
         n += copy_tree(a, b);
-        snprintf(rep, sizeof rep, "%d archivos copiados a %s", n, g_cfg.game_dir);
+        snprintf(rep, sizeof rep, "%d archivos copiados a %s (%d obligatorios no estaban en el origen)",
+                 n, g_cfg.game_dir, faltan);
     }
     if (s) (*env)->ReleaseStringUTFChars(env, src, s);
     ar_log("importar: %s\n", rep);
@@ -279,6 +286,16 @@ FJNI(void, setActivityNative)(JNIEnv *env, jclass c, jobject activity) {
     (void)c; (void)env;
     g_activity = activity;
 }
+/* Carpetas del juego sin tocar los ajustes: el Launcher las necesita ANTES de arrancar el motor
+   (importar copia a game_dir; si no esta fijada, el destino seria "/" y la copia no se hacia). */
+FJNI(void, setDirsNative)(JNIEnv *env, jclass c, jstring game_dir, jstring save_dir, jstring mods_dir) {
+    (void)c;
+    const char *s;
+    if (game_dir && (s = (*env)->GetStringUTFChars(env, game_dir, NULL))) { snprintf(g_cfg.game_dir, sizeof g_cfg.game_dir, "%s", s); (*env)->ReleaseStringUTFChars(env, game_dir, s); }
+    if (save_dir && (s = (*env)->GetStringUTFChars(env, save_dir, NULL))) { snprintf(g_cfg.save_dir, sizeof g_cfg.save_dir, "%s", s); (*env)->ReleaseStringUTFChars(env, save_dir, s); }
+    if (mods_dir && (s = (*env)->GetStringUTFChars(env, mods_dir, NULL))) { snprintf(g_cfg.mods_dir, sizeof g_cfg.mods_dir, "%s", s); (*env)->ReleaseStringUTFChars(env, mods_dir, s); }
+}
+
 FJNI(void, configureNative)(JNIEnv *env, jclass c, jstring game_dir, jstring save_dir, jstring mods_dir,
                      jint frame_skip, jboolean reduced_fx, jboolean show_fps, jboolean tex_mode,
                      jboolean audio, jboolean keep_aspect, jboolean pixel_filter,

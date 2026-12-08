@@ -329,6 +329,48 @@ def locales():
     print(f"idiomas: ok ({len(es)} cadenas x3: es/en/ru, sin texto suelto en el Java)")
 
 
+
+def game_files():
+    """Los archivos que el Launcher exige tienen que ser los mismos que exige el workflow y los que copia
+    el motor. Si uno de los tres se desincroniza, el APK compila con una copia incompleta y el juego
+    arranca para morir en 'falta data.win' (o sin sonido y sin aviso)."""
+    import re
+    java = os.path.join(REPO, "android", "app", "src", "main", "java", "com", "roa", "android")
+    gf = open(os.path.join(java, "GameFiles.java"), encoding="utf-8").read()
+    req = re.search(r"REQUIRED\s*=\s*\{([^}]*)\}", gf).group(1)
+    req = re.findall(r'"([^"]+)"', req)
+    assert req == ["RivalsofAether.exe", "data.win"], req
+    audio = re.findall(r'"([^"]+)"', re.search(r"AUDIO\s*=\s*\{([^}]*)\}", gf).group(1))
+    for n in ("audiogroup1.dat", "audiogroup_default.dat", "audiogroup2.dat"):
+        if n not in audio:
+            sys.exit("game_files: falta " + n + " en la lista de audio")
+    # el motor tiene que copiar exactamente esos (mas los de audio) y no inventarse ninguno
+    mj = open(os.path.join(RUN, "cpp", "main_jni.c"), encoding="utf-8").read()
+    mand = re.findall(r'"([^"]+\.(?:exe|win|dat|dll))"', mj)
+    for n in ["RivalsofAether.exe", "data.win"] + audio:
+        if n not in mand:
+            sys.exit("game_files: main_jni.c no copia " + n)
+    if "audiogroup_default.dat" not in mand:
+        sys.exit("game_files: main_jni.c se olvida de audiogroup_default.dat")
+    # el workflow solo exige exe + data.win (los demas avisan, no fallan)
+    wf = open(os.path.join(REPO, ".github", "workflows", "apk-real.yml"), encoding="utf-8").read()
+    if "test -f \"$RIVALS_DATA/data.win\"" not in wf:
+        sys.exit("game_files: el workflow dejo de exigir data.win")
+    if re.search(r"test -f \"\$RIVALS_DATA/(audiogroup|tex|shdr)", wf):
+        sys.exit("game_files: el workflow exige algo que el Launcher considera opcional")
+    # importFromStorageNative necesita g_cfg.game_dir: si el Launcher no lo fija antes, copia a "/"
+    if "NativeBridge.setDirs(" not in open(os.path.join(java, "AetherLauncherActivity.java"),
+                                          encoding="utf-8").read():
+        sys.exit("game_files: el Launcher importa sin fijar g_cfg.game_dir (la copia iria a /)")
+    # el APK lleva tex/ y shdr/ como assets; si Gradle no los empaqueta, el juego se ve sin convertir
+    gradle = open(os.path.join(REPO, "android", "app", "build.gradle"), encoding="utf-8").read()
+    if "assets.srcDirs" not in gradle or "prepararAssets" not in gradle:
+        sys.exit("game_files: build.gradle no empaqueta work/tex y work/shdr como assets")
+    if "AssetsInstaller.install(" not in open(os.path.join(java, "AetherLauncherActivity.java"),
+                                              encoding="utf-8").read():
+        sys.exit("game_files: nadie instala los assets en la carpeta del juego")
+    print(f"game_files: ok (obligatorios {req}, audio {len(audio)}, motor y workflow de acuerdo)")
+
 def main():
     check_mocks()
     out = os.path.join(REPO, "work")
@@ -350,6 +392,7 @@ def main():
     fake_work(out)
     workflow(out)
     locales()
+    game_files()
     r = subprocess.run([exe])
     sys.exit(r.returncode)
 

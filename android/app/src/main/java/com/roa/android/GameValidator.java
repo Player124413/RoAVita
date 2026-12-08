@@ -18,9 +18,8 @@ public final class GameValidator {
     public static final String EXE_SHA256 = "920e149d3bb6acc0c2148e8814af0de2653952e95b4f03bd6b576adfff8d37d8";
     public static final long DATA_SIZE = 99038514L;
     public static final String DATA_SHA256 = "2d01e1db5d273aebe77d5067399c2b452a0bfab76d2099d92361c3cac3552751";
-    public static final String[] REQUIRED = {
-            "RivalsofAether.exe", "data.win", "audiogroup1.dat", "audiogroup_default.dat"
-    };
+    /** ver GameFiles.REQUIRED: una sola lista para el validador, el inventario y las herramientas del PC */
+    public static final String[] REQUIRED = GameFiles.REQUIRED;
 
     public static final int OK = 0, MISSING = 1, WRONG_VERSION = 2, IO = 3;
 

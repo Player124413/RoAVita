@@ -89,4 +89,24 @@ public final class NativeBridge {
         return ok ? importFromStorageNative(path, update ? 1 : 0) : Strs.noEngine();
     }
     private static native String importFromStorageNative(String path, int update);
+
+    /** Copia desde una ruta del telefono. Devuelve {copiados, noEstabanEnElOrigen (-1 = sin motor)}. */
+    public static int[] importFromStorageCount(String path, boolean update) {
+        if (!ok) return new int[]{-1, -1};
+        String r = importFromStorageNative(path, update ? 1 : 0);
+        return new int[]{num(r, "^(\\d+) archivos"), num(r, "\\((\\d+) obligatorios")};
+    }
+
+    private static int num(String s, String re) {
+        if (s == null) return -1;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile(re).matcher(s);
+        return m.find() ? Integer.parseInt(m.group(1)) : -1;
+    }
+
+    /** Fija las carpetas (juego, guardado, mods) sin tocar el resto de ajustes: la importacion del
+     *  Launcher las necesita antes de arrancar el motor. */
+    public static void setDirs(String gameDir, String saveDir, String modsDir) {
+        if (ok) setDirsNative(gameDir, saveDir, modsDir);
+    }
+    private static native void setDirsNative(String gameDir, String saveDir, String modsDir);
 }

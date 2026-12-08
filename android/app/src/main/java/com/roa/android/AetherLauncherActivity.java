@@ -126,10 +126,13 @@ public class AetherLauncherActivity extends AppCompatActivity {
     // --- Juego ---
     private void pageGame() {
         File dir = new File(prefs.gameDirPath(this));
+        // la primera vez: work/tex y work/shdr viajan en el APK y se copian aqui (sin ellos se ve mal)
+        if (AssetsInstaller.bundled(this)) AssetsInstaller.install(this, dir);
         addText(getString(R.string.game_dir, dir.getAbsolutePath()));
         GameValidator.Result r = GameValidator.check(this, dir);
         addText((r.ok() ? "✔ " : "⚠ ") + r.describe(this));
         if (r.exeSha != null) addText(getString(R.string.exe_sha, r.exeSha));
+        addText(inventoryText(dir));
         if (!hasAllFiles()) {
             addText(getString(R.string.need_all_files));
             addButton(getString(R.string.grant_files), v -> askAllFiles());
@@ -151,6 +154,39 @@ public class AetherLauncherActivity extends AppCompatActivity {
             catch (Exception e) { toast(getString(R.string.no_file_manager)); }
         });
         addText(getString(R.string.what_copied));
+    }
+
+    /** Resumen de todo lo que hay (y falta) en la carpeta del juego. */
+    private String inventoryText(File dir) {
+        GameFiles.Inventory inv = GameFiles.scan(this, dir);
+        StringBuilder b = new StringBuilder();
+        if (inv.playable()) {
+            b.append(getString(R.string.files_ok, inv.present.size(), human(inv.totalBytes)));
+        } else {
+            b.append(getString(R.string.files_missing, join(inv.missing)));
+        }
+        if (!inv.audioMissing.isEmpty())
+            b.append('\n').append(getString(R.string.files_audio_missing, join(inv.audioMissing)));
+        GameFiles.Group tex = inv.group("tex"), shdr = inv.group("shdr");
+        long gb = tex.bytes + shdr.bytes;
+        if (inv.hasGraphics()) {
+            b.append('\n').append(getString(R.string.files_graphics, tex.files, shdr.files, human(gb)));
+        } else {
+            b.append('\n').append(getString(R.string.files_graphics_missing));
+        }
+        return b.toString();
+    }
+
+    private static String join(List<String> v) {
+        StringBuilder b = new StringBuilder();
+        for (String s : v) { if (b.length() > 0) b.append(", "); b.append(s); }
+        return b.toString();
+    }
+
+    private static String human(long b) {
+        if (b < 1 << 20) return String.format(java.util.Locale.ROOT, "%.1f KiB", b / 1024.0);
+        if (b < 1L << 30) return String.format(java.util.Locale.ROOT, "%.1f MiB", b / 1048576.0);
+        return String.format(java.util.Locale.ROOT, "%.2f GiB", b / 1073741824.0);
     }
 
     // --- almacenamiento: Android 11+ no deja leer Android/data desde otra app; el dueno del telefono concede
@@ -191,9 +227,18 @@ public class AetherLauncherActivity extends AppCompatActivity {
     }
 
     private void nativeImport(String path) {
+        // el motor copia a g_cfg.game_dir: hay que fijar las carpetas antes (si no, el destino es "/" y
+        // no se copia nada). Es la causa de que la importacion pareciera no encontrar los archivos.
+        NativeBridge.setDirs(prefs.gameDirPath(this), prefs.saveDir(this).getAbsolutePath(),
+                prefs.modsDir(this).getAbsolutePath());
         new Thread(() -> {
-            final String r = NativeBridge.importFromStorage(path, true);
-            runOnUiThread(() -> { toast(r); show(0); });
+            final int[] r = NativeBridge.importFromStorageCount(path, true);
+            runOnUiThread(() -> {
+                if (r[0] < 0) toast(getString(R.string.mod_copy_failed));
+                else if (r[1] > 0) toast(getString(R.string.files_incomplete, getString(R.string.files_missing, r[1])));
+                else toast(getString(R.string.import_result, r[0], 0));
+                show(0);
+            });
         }).start();
     }
 
@@ -210,9 +255,18 @@ public class AetherLauncherActivity extends AppCompatActivity {
                 if (f.isDirectory()) continue;  // el juego solo necesita archivos sueltos y tex/shdr ya extraidos
                 if (copy(f, new File(dest, safeName(f.getName())))) n++;
             }
+            // tex/ y shdr/ van enteros: sin ellos el motor dibuja con el shader basico
             DocumentFile tex = d.findFile("tex"), shdr = d.findFile("shdr");
             if (tex != null && tex.isDirectory()) n += copyDir(tex, new File(dest, "tex"));
             if (shdr != null && shdr.isDirectory()) n += copyDir(shdr, new File(dest, "shdr"));
+            // el resto de subcarpetas (musica, sonidos sueltos): tambien son datos del juego
+            for (DocumentFile f : d.listFiles()) {
+                if (!f.isDirectory()) continue;
+                String nm = f.getName();
+                if (nm != null && (nm.equals("tex") || nm.equals("shdr"))) continue;
+                if (nm != null && nm.equals("mods")) continue;
+                n += copyDir(f, new File(dest, safeName(nm)));
+            }
             final int total = n;
             runOnUiThread(() -> { toast(getString(R.string.files_copied, total)); show(0); });
         }).start();
@@ -261,6 +315,16 @@ public class AetherLauncherActivity extends AppCompatActivity {
         }).start();
     }
 
+    /** Quita las carpetas de arriba de una entrada del ZIP: "X/tex/a.rvt" -> "tex/a.rvt",
+     *  "X/Y/RivalsofAether.exe" -> "RivalsofAether.exe". No busca adivinar: la ultima aparicion de
+     *  tex/ o shdr/ manda; si no hay, se queda el nombre del archivo. */
+    private static String stripRoot(String name) {
+        int tex = name.lastIndexOf("tex/"), shdr = name.lastIndexOf("shdr/"), at = Math.max(tex, shdr);
+        if (at > 0) return name.substring(at);
+        int slash = name.lastIndexOf('/');
+        return slash >= 0 && slash + 1 < name.length() ? name.substring(slash + 1) : name;
+    }
+
     private void importZip(Uri zip) {
         new Thread(() -> {
             File dest = new File(prefs.gameDirPath(this));
@@ -272,13 +336,9 @@ public class AetherLauncherActivity extends AppCompatActivity {
                 while ((e = z.getNextEntry()) != null) {
                     if (e.isDirectory()) continue;
                     String name = e.getName().replace('\\', '/');
-                    int slash = name.lastIndexOf('/');       // si el zip trae una carpeta raiz, se despoja
-                    if (slash > 0) {
-                        String root = name.substring(0, name.indexOf('/'));
-                        if (name.indexOf('/') == slash && (root.equalsIgnoreCase("Rivals of Aether")
-                                || root.equalsIgnoreCase("RivalsofAether"))) name = name.substring(slash + 1);
-                        else if (!name.startsWith("tex/") && !name.startsWith("shdr/")) name = name.substring(slash + 1);
-                    }
+                    // el ZIP suele traer una carpeta raiz ("Rivals of Aether\..."): se quita, pero
+                    // tex/ y shdr/ tienen que quedar en la raiz de la carpeta del juego
+                    name = stripRoot(name);
                     if (name.isEmpty() || name.contains("..")) continue;
                     File out = new File(dest, name);
                     if (out.getParentFile() != null) //noinspection ResultOfMethodCallIgnored

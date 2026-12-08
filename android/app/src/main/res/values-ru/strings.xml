@@ -113,4 +113,11 @@
     <string name="yes">да</string>
     <string name="no">нет</string>
     <string name="stats_line">ШАГИ %1$d  ОТРИСОВКИ %2$d  ОЗУ %3$d МиБ</string>
+    <string name="files_ok">Копия полная: файлов %1$d, %2$s</string>
+    <string name="files_missing">Не хватает: %1$s</string>
+    <string name="files_audio_missing">Нет дополнительных групп звука: %1$s (не будет музыки)</string>
+    <string name="files_graphics">Текстуры и шейдеры: %1$d и %2$d файлов (%3$s)</string>
+    <string name="files_graphics_missing">Нет tex/ и shdr/: игра запустится, но графика будет неконвертированной (базовый шейдер, медленно, без эффектов). Импортируйте их вместе с полным ZIP.</string>
+    <string name="files_incomplete">Копия неполная: %1$s</string>
+    <string name="import_result">Импортировано файлов: %1$d, пропущено: %2$d</string>
 </resources>

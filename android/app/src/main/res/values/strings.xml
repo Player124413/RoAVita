@@ -113,4 +113,11 @@
     <string name="yes">sí</string>
     <string name="no">no</string>
     <string name="stats_line">PASOS %1$d  DIBUJOS %2$d  RAM %3$d MiB</string>
+    <string name="files_ok">Copia completa: %1$d archivos, %2$s</string>
+    <string name="files_missing">Faltan: %1$s</string>
+    <string name="files_audio_missing">Sin audio de grupos extra: %1$s (no hay musica)</string>
+    <string name="files_graphics">Texturas y shaders: %1$d y %2$d archivos (%3$s)</string>
+    <string name="files_graphics_missing">Faltan tex/ y shdr/: el juego arrancara, pero con graficos sin convertir (shader basico, lento y sin efectos). Importalos con el ZIP completo.</string>
+    <string name="files_incomplete">La copia esta incompleta: %1$s</string>
+    <string name="import_result">Importados %1$d archivos, saltados %2$d</string>
 </resources>
