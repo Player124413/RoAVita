@@ -120,4 +120,13 @@
     <string name="files_graphics_missing">Нет tex/ и shdr/: игра запустится, но графика будет неконвертированной (базовый шейдер, медленно, без эффектов). Импортируйте их вместе с полным ZIP.</string>
     <string name="files_incomplete">Копия неполная: %1$s</string>
     <string name="import_result">Импортировано файлов: %1$d, пропущено: %2$d</string>
+    <string name="tab_prep">Подготовка</string>
+    <string name="prep_title">Конвертировать данные игры</string>
+    <string name="prep_note">Достаёт из data.win текстуры (tex/) и шейдеры (shdr/) в том виде, в котором движок их читает. Делается здесь, на телефоне: APK пересобирать не нужно. Сам data.win не изменяется.</string>
+    <string name="prep_run">Конвертировать сейчас</string>
+    <string name="prep_running">Конвертирую… %1$d из %2$d текстур</string>
+    <string name="prep_done">Готово: текстур %1$d, шейдеров %2$d, %3$s</string>
+    <string name="prep_no_data">Сначала импортируйте data.win на вкладке «Игра».</string>
+    <string name="prep_uptodate">Всё уже сконвертировано (%1$s). Запускайте снова только если сменили data.win.</string>
+    <string name="prep_failed">Не удалось прочитать data.win: %1$s</string>
 </resources>

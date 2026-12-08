@@ -354,6 +354,7 @@ def game_files():
         sys.exit("game_files: main_jni.c se olvida de audiogroup_default.dat")
     # el workflow solo exige exe + data.win (los demas avisan, no fallan)
     wf = open(os.path.join(REPO, ".github", "workflows", "apk-real.yml"), encoding="utf-8").read()
+    bs = open(os.path.join(RUN, "build.sh"), encoding="utf-8").read()
     if "test -f \"$RIVALS_DATA/data.win\"" not in wf:
         sys.exit("game_files: el workflow dejo de exigir data.win")
     if re.search(r"test -f \"\$RIVALS_DATA/(audiogroup|tex|shdr)", wf):
@@ -362,23 +363,27 @@ def game_files():
     if "NativeBridge.setDirs(" not in open(os.path.join(java, "AetherLauncherActivity.java"),
                                           encoding="utf-8").read():
         sys.exit("game_files: el Launcher importa sin fijar g_cfg.game_dir (la copia iria a /)")
-    # el APK lleva tex/ y shdr/ como assets; si Gradle no los empaqueta, el juego se ve sin convertir
+    # los datos los prepara el Launcher en el telefono, no el APK
     gradle = open(os.path.join(REPO, "android", "app", "build.gradle"), encoding="utf-8").read()
-    if "assets.srcDirs" not in gradle or "prepararAssets" not in gradle:
-        sys.exit("game_files: build.gradle no empaqueta work/tex y work/shdr como assets")
-    if "AssetsInstaller.install(" not in open(os.path.join(java, "AetherLauncherActivity.java"),
-                                              encoding="utf-8").read():
-        sys.exit("game_files: nadie instala los assets en la carpeta del juego")
-    # las texturas tienen que empaquetarse: 98 .rvt sueltos son ~274 MiB y no caben en un APK razonable
-    bs = open(os.path.join(RUN, "build.sh"), encoding="utf-8").read()
-    if "texpack.py" not in bs:
-        sys.exit("game_files: build.sh deja las paginas .rvt sueltas (~274 MiB en el APK)")
-    if "texpack.py" not in wf:
-        sys.exit("game_files: el workflow no empaqueta tex/ (el APK pesaria ~250 MiB de mas)")
-    # y el motor tiene que leer el paquete, no solo los .rvt
+    if "assets.srcDirs" in gradle:
+        sys.exit("game_files: el APK vuelve a hornear datos del juego (assets); deben salir de data.win "
+                 "en el telefono para no recompilar por cada version")
+    la = open(os.path.join(java, "AetherLauncherActivity.java"), encoding="utf-8").read()
+    for need in ("TexturePrep.prepareTextures(", "TexturePrep.prepareShaders("):
+        if need not in la:
+            sys.exit("game_files: el Launcher no llama a " + need)
+    # data.win NO se recorta (datacut era de la Vita): ni build.sh ni el workflow deben llamarlo
+    for f in (bs, wf):
+        if "datacut.py" in f:
+            sys.exit("game_files: se sigue recortando data.win con datacut (no hace falta en Android)")
+    # el motor tiene que leer el paquete que genera el Launcher (TexturePrep.writePack)
     gfx = open(os.path.join(RUN, "cpp", "gfx_gles.c"), encoding="utf-8").read()
     if "paginas.rvz" not in gfx:
         sys.exit("game_files: gfx_gles.c no lee tex/paginas.rvz")
+    tp = open(os.path.join(java, "TexturePrep.java"), encoding="utf-8").read()
+    for need in ('"RVZ1"', '"RVT1"', "unlz4"):
+        if need.strip('"') not in tp and need not in tp:
+            sys.exit("game_files: TexturePrep no genera el formato que lee el motor: " + need)
     print(f"game_files: ok (obligatorios {req}, audio {len(audio)}, tex/ en un paquete, "
           f"motor y workflow de acuerdo)")
 

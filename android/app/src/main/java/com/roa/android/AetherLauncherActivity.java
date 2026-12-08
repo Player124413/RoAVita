@@ -66,7 +66,8 @@ public class AetherLauncherActivity extends AppCompatActivity {
         tabs = new String[]{
                 getString(R.string.tab_game), getString(R.string.tab_mods),
                 getString(R.string.tab_controls), getString(R.string.tab_graphics),
-                getString(R.string.tab_play), getString(R.string.tab_language)
+                getString(R.string.tab_play), getString(R.string.tab_prep),
+                getString(R.string.tab_language)
         };
         ScrollView sc = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
@@ -119,6 +120,7 @@ public class AetherLauncherActivity extends AppCompatActivity {
             case 2: pageControls(); break;
             case 3: pageGraphics(); break;
             case 4: pagePlay(); break;
+            case 5: pagePrep(); break;
             default: pageLanguage(); break;
         }
     }
@@ -126,8 +128,6 @@ public class AetherLauncherActivity extends AppCompatActivity {
     // --- Juego ---
     private void pageGame() {
         File dir = new File(prefs.gameDirPath(this));
-        // la primera vez: work/tex y work/shdr viajan en el APK y se copian aqui (sin ellos se ve mal)
-        if (AssetsInstaller.bundled(this)) AssetsInstaller.install(this, dir);
         addText(getString(R.string.game_dir, dir.getAbsolutePath()));
         GameValidator.Result r = GameValidator.check(this, dir);
         addText((r.ok() ? "✔ " : "⚠ ") + r.describe(this));
@@ -484,10 +484,66 @@ public class AetherLauncherActivity extends AppCompatActivity {
         play.setTextSize(22);
         play.setOnClickListener(v -> {
             if (!NativeBridge.available()) { toast(getString(R.string.need_engine_build)); return; }
+            // sin tex/ ni shdr/ el motor arranca pero dibuja mal: mejor prepararlos antes
+            if (!GameFiles.scan(this, dir).hasGraphics()) { show(5); return; }
             startActivity(new Intent(this, RivalsGameActivity.class));
         });
         page.addView(play, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72)));
         addText(getString(R.string.game_controls_hint));
+    }
+
+    // --- Preparar: tex/ y shdr/ sacados de data.win en el propio telefono ---
+    private void pagePrep() {
+        File dir = new File(prefs.gameDirPath(this));
+        File data = new File(dir, "data.win");
+        addText(getString(R.string.prep_title));
+        addText(getString(R.string.prep_note));
+        GameFiles.Inventory inv = GameFiles.scan(this, dir);
+        if (!data.isFile()) {
+            addText(getString(R.string.prep_no_data));
+            return;
+        }
+        if (inv.hasGraphics()) {
+            addText(getString(R.string.prep_uptodate, human(inv.group("tex").bytes + inv.group("shdr").bytes)));
+        }
+        final TextView[] progress = new TextView[1];
+        addButton(getString(R.string.prep_run), v -> runPrep(dir, data, progress));
+        progress[0] = addTextRaw("");
+    }
+
+    private void runPrep(File dir, File data, TextView[] progress) {
+        final TexturePrep.Progress pr = new TexturePrep.Progress();
+        final TextView tv = progress[0];
+        if (tv != null) tv.setText(getString(R.string.prep_running, 0, 0));
+        new Thread(() -> {
+            Thread ui = new Thread(() -> {
+                while (true) {
+                    if (tv != null) runOnUiThread(() -> tv.setText(
+                            getString(R.string.prep_running, pr.done, pr.total)));
+                    try { Thread.sleep(700); } catch (InterruptedException e) { return; }
+                    if (pr.done > 0 && pr.done >= pr.total) return;
+                }
+            });
+            ui.setDaemon(true);
+            ui.start();
+            int nTex = 0, nShd = 0;
+            String err = null;
+            try {
+                nTex = TexturePrep.prepareTextures(data, dir, pr);
+                nShd = TexturePrep.prepareShaders(data, dir);
+            } catch (Exception e) {
+                err = e.getMessage();
+            }
+            final int t = nTex, sh = nShd;
+            final String e2 = err;
+            final GameFiles.Inventory after = GameFiles.scan(this, dir);
+            runOnUiThread(() -> {
+                show(5);
+                if (e2 != null) toast(getString(R.string.prep_failed, e2));
+                else toast(getString(R.string.prep_done, t, sh,
+                        human(after.group("tex").bytes + after.group("shdr").bytes)));
+            });
+        }).start();
     }
 
     // --- Idioma ---

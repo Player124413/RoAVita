@@ -40,33 +40,9 @@ android {
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     // el motor solo se puede compilar si el usuario ha preparado work/ con su copia del juego
-    // assets: solo tex/ y shdr/ (derivan del juego, NO se commitean). Gradle los coge tal cual de work/
-    // y el Launcher los instala en la carpeta del juego la primera vez; asi el APK ya trae las texturas
-    // convertidas y el usuario solo aporta exe + data.win + audiogroups.
-    sourceSets { main {
-        jniLibs.srcDirs = ['src/main/jniLibs']
-        assets.srcDirs = [new File(rootProject.projectDir, '../work/data_assets')]
-    } }
-}
-
-// Copia work/tex y work/shdr a un arbol solo con esos datos para el APK. Se hace en Gradle, no en el
-// workflow, para que funcione igual con build.sh --datos y en Android Studio.
-tasks.register('prepararAssets', Copy) {
-    def w = project.findProperty('rivalsWork') ?: new File(rootProject.projectDir, '../work').absolutePath
-    from(w + '/tex') { into 'tex' }
-    from(w + '/shdr') { into 'shdr' }
-    into new File(w).absolutePath + '/data_assets'
-    // sin work/tex no hay nada que copiar: la tarea no falla y el APK queda sin texturas
-    onlyIf { new File(w + '/tex').isDirectory() }
-}
-
-// el APK tiene que incluir los assets copiados: la compilacion depende de la copia
-androidComponents {
-    onVariants(selector().all()) { variant ->
-        def name = variant.name.capitalize()
-        def t = tasks.findByName("pre${name}Build")
-        if (t != null) t.dependsOn('prepararAssets')
-    }
+    // Sin assets de datos: el APK es solo motor + Launcher. data.win, tex/ y shdr/ los prepara el
+    // Launcher en el telefono al importar el juego (no hay que recompilar el APK por cada version).
+    sourceSets { main { jniLibs.srcDirs = ['src/main/jniLibs'] } }
 }
 
 dependencies {

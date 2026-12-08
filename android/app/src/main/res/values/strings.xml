@@ -120,4 +120,13 @@
     <string name="files_graphics_missing">Faltan tex/ y shdr/: el juego arrancara, pero con graficos sin convertir (shader basico, lento y sin efectos). Importalos con el ZIP completo.</string>
     <string name="files_incomplete">La copia esta incompleta: %1$s</string>
     <string name="import_result">Importados %1$d archivos, saltados %2$d</string>
+    <string name="tab_prep">Preparar</string>
+    <string name="prep_title">Convertir los datos del juego</string>
+    <string name="prep_note">Saca de data.win las texturas (tex/) y los shaders (shdr/) que el motor lee ya convertidos. Se hace aqui, en el telefono: no hay que recompilar el APK. data.win no se toca.</string>
+    <string name="prep_run">Convertir ahora</string>
+    <string name="prep_running">Convirtiendo… %1$d de %2$d texturas</string>
+    <string name="prep_done">Listo: %1$d texturas y %2$d shaders, %3$s</string>
+    <string name="prep_no_data">Primero importa data.win en la pestana Juego.</string>
+    <string name="prep_uptodate">Ya esta todo convertido (%1$s). Vuelve a ejecutarlo solo si cambias data.win.</string>
+    <string name="prep_failed">No se pudo leer data.win: %1$s</string>
 </resources>
