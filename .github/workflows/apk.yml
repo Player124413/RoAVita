@@ -113,6 +113,7 @@ jobs:
           echo "== APK compilado en $(( $(date +%s) - t0 )) s"
 
       - name: Comprobar el APK
+        id: chk
         run: |
           APK=$(ls -t android/app/build/outputs/apk/debug/*.apk | head -1)
           echo "APK: $APK ($(du -h "$APK" | cut -f1))"
@@ -121,6 +122,8 @@ jobs:
           rm -rf /tmp/apkx && unzip -q "$APK" -d /tmp/apkx
           SO=$(find /tmp/apkx -name '*.so')
           if [ -z "$SO" ]; then
+            echo "el APK no trae .so; tiene: $(unzip -l "$APK" | tail -n +4 | head -8 | awk '{print $4}' | tr '\n' ' ')" > /tmp/apk.info
+            echo "el APK no trae ninguna libreria nativa" >> /tmp/apk.info
             echo "::error title=APK::el APK no trae ninguna libreria nativa"
             echo "-- contenido del APK:"; unzip -l "$APK" | head -25
             echo "-- .cxx (objetos de CMake):"; find android/app/.cxx -name '*.so' 2>/dev/null | head
@@ -158,6 +161,18 @@ jobs:
             else echo "::error title=APK::$(basename "$so"): $bad segmento(s) LOAD con menos de 16 KiB de alineacion"; rc=1; fi
           done
           exit $rc
+
+      # si la comprobacion fallo, dejar la causa a la vista: los logs no siempre se pueden leer pero el
+      # nombre de un paso si. Fuente: /tmp/apk.info que escribe el paso anterior.
+      - name: Causa del fallo
+        if: failure()
+        run: |
+          if [ -f /tmp/apk.info ]; then
+            echo "::error title=Causa::$(cat /tmp/apk.info | tr '\n' ' ' | cut -c1-200)"
+            cat /tmp/apk.info
+          else
+            echo "::error title=Causa::no se pudo escribir /tmp/apk.info"
+          fi
 
       - name: Guardar el APK
         uses: actions/upload-artifact@v4
