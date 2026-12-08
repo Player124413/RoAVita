@@ -130,4 +130,14 @@
     <string name="prep_uptodate">Всё уже сконвертировано (%1$s). Запускайте снова только если сменили data.win.</string>
     <string name="prep_failed">Не удалось прочитать data.win: %1$s</string>
     <string name="prep_partial">Сконвертировано текстур %1$d и шейдеров %2$d; остановилось на: %3$s</string>
+    <string name="copy_log">Скопировать лог</string>
+    <string name="share_log">Отправить лог</string>
+    <string name="log_copied">Лог скопирован в буфер обмена</string>
+    <string name="game_crash_title">Игра не запустилась</string>
+    <string name="game_crash_body">Причина: %1$s
+
+Скопируйте лог и пришлите его: в нём подробности.</string>
+    <string name="game_black_hint">движок остановился без причины (смотрите лог)</string>
+    <string name="crash_before_title">Приложение закрылось в прошлый раз</string>
+    <string name="crash_before_body">Причина сохранена. Скопируйте лог и пришлите его: там есть всё нужное.</string>
 </resources>

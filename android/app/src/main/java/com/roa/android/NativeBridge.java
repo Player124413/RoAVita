@@ -57,6 +57,87 @@ public final class NativeBridge {
     public static String modsSummary() { return ok ? modsSummaryNative() : ""; }
     public static String lastError() { return ok ? lastErrorNative() : Strs.noEngine(); }
 
+    /**
+     * Registro para copiar y mandar. Se compone de lo que haya, en este orden: el estado del port, el
+     * run.txt que escribe el motor y la salida del proceso (logcat: lo del motor, lo del enlazador y el
+     * motivo del cierre si lo hizo el sistema). Es lo que hace falta para saber por que se cayo.
+     */
+    public static String runLog(android.content.Context ctx) {
+        StringBuilder sb = new StringBuilder(1 << 16);
+        String nl = "\n";
+        sb.append("== Rivals of Aether (Android) ==").append(nl);
+        sb.append("motor: ").append(ok ? "presente" : "AUSENTE (APK sin juego)").append(nl);
+        sb.append("dispositivo: ").append(android.os.Build.MANUFACTURER).append(' ')
+          .append(android.os.Build.MODEL).append(" | Android ").append(android.os.Build.VERSION.RELEASE)
+          .append(" | ABI ").append(android.os.Build.SUPPORTED_ABIS.length > 0 ? android.os.Build.SUPPORTED_ABIS[0] : "?")
+          .append(nl);
+        sb.append("memoria: ").append(memUsedMb()).append(" MB usados por el motor").append(nl);
+        if (ok) sb.append("ultimo error: ").append(lastError()).append(nl);
+        sb.append(nl);
+
+        // 1) run.txt: el motor lo escribe en la carpeta de guardado (g_cfg.save_dir), no en files/
+        try {
+            java.io.File[] cands = {
+                    new java.io.File(new Prefs(ctx).saveDir(ctx), "run.txt"),
+                    new java.io.File(ctx.getFilesDir(), "run.txt"),
+                    new java.io.File(ctx.getExternalFilesDir(null), "run.txt"),
+                    new java.io.File(ctx.getExternalFilesDir(null), "save/run.txt")};
+            java.io.File f = null;
+            for (java.io.File c : cands) if (c.isFile()) { f = c; break; }
+            if (f != null) {
+                sb.append("== run.txt ==").append(nl);
+                sb.append(readTail(f, 96 * 1024)).append(nl);
+            }
+        } catch (Throwable ignored) { }
+
+        // 2) logcat: lo mas util (el motor usa la etiqueta RivalsAndroid)
+        sb.append("== logcat ==").append(nl);
+        sb.append(logcat(140 * 1024));
+        return sb.toString();
+    }
+
+    private static String readTail(java.io.File f, int max) {
+        try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+            long len = r.length(), from = Math.max(0, len - max);
+            r.seek(from);
+            byte[] b = new byte[(int) (len - from)];
+            r.readFully(b);
+            return new String(b, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable e) {
+            return "(no se pudo leer " + f.getName() + ": " + e + ")";
+        }
+    }
+
+    /** logcat del proceso; si falla (Android 12+ limita el acceso), se queda con el aviso. */
+    private static String logcat(int max) {
+        StringBuilder out = new StringBuilder();
+        java.lang.Process p = null;
+        try {
+            String[] cmd = {"logcat", "-d", "-v", "brief", "-t", "3000"};
+            p = Runtime.getRuntime().exec(cmd);
+            java.io.BufferedReader br = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(p.getInputStream()), 8192);
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (out.length() < max) {
+                    // lo del motor y lo que mata el sistema (lowmemorykiller, SIGSEGV, EGL)
+                    if (line.contains("RivalsAndroid") || line.contains("roa.android")
+                            || line.contains("DEBUG") || line.contains("libc")
+                            || line.contains("EGL") || line.contains("GLES")) {
+                        out.append(line).append('\n');
+                    }
+                }
+            }
+            p.waitFor();
+        } catch (Throwable e) {
+            out.append("(logcat no disponible: ").append(e).append(')').append('\n');
+        } finally {
+            if (p != null) p.destroy();
+        }
+        if (out.length() == 0) out.append("(vacio)").append('\n');
+        return out.toString();
+    }
+
     private static native void configureNative(String gameDir, String saveDir, String modsDir,
                                                int frameSkip, boolean reducedFx, boolean showFps, boolean texMode,
                                                boolean audio, boolean keepAspect, boolean pixelFilter,

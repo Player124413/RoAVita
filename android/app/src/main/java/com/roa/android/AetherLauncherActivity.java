@@ -60,6 +60,39 @@ public class AetherLauncherActivity extends AppCompatActivity {
         });
         buildUi();
         show(0);
+        checkPreviousCrash();
+    }
+
+    /** Si el proceso murio la vez anterior, ensenar el motivo y dejar copiarlo (se borra al aceptar). */
+    private void checkPreviousCrash() {
+        File f = new File(prefs.saveDir(this), AetherApp.CRASH_FILE);
+        if (!f.isFile()) return;
+        String txt;
+        try {
+            byte[] b = new byte[(int) Math.min(f.length(), 64 * 1024)];
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                int n = in.read(b), off = 0;
+                while (n > 0 && off + n <= b.length) { off += n; n = in.read(b, off, b.length - off); }
+                txt = new String(b, 0, Math.max(off, 0), java.nio.charset.StandardCharsets.UTF_8);
+            }
+        } catch (Throwable e) {
+            return;
+        }
+        //noinspection ResultOfMethodCallIgnored
+        f.delete();
+        String log = NativeBridge.runLog(this) + "\n== crash.txt ==\n" + txt;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.crash_before_title)
+                .setMessage(R.string.crash_before_body)
+                .setPositiveButton(R.string.copy_log, (d, w) -> {
+                    android.content.ClipboardManager cm =
+                            (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("roa-log", log));
+                    toast(getString(R.string.log_copied));
+                })
+                .setNegativeButton(R.string.close, null)
+                .setCancelable(false)
+                .show();
     }
 
     private void buildUi() {
@@ -489,6 +522,14 @@ public class AetherLauncherActivity extends AppCompatActivity {
             startActivity(new Intent(this, RivalsGameActivity.class));
         });
         page.addView(play, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72)));
+        // el registro se puede copiar tambien sin haber jugado: sirve para mandar el fallo
+        addButton(getString(R.string.copy_log), v -> {
+            String log = NativeBridge.runLog(this);
+            android.content.ClipboardManager cm =
+                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("roa-log", log));
+            toast(getString(R.string.log_copied));
+        });
         addText(getString(R.string.game_controls_hint));
     }
 

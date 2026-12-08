@@ -130,4 +130,14 @@
     <string name="prep_uptodate">Everything is already converted (%1$s). Run it again only if you change data.win.</string>
     <string name="prep_failed">Could not read data.win: %1$s</string>
     <string name="prep_partial">Converted %1$d textures and %2$d shaders; stopped at: %3$s</string>
+    <string name="copy_log">Copy log</string>
+    <string name="share_log">Send log</string>
+    <string name="log_copied">Log copied to clipboard</string>
+    <string name="game_crash_title">The game did not start</string>
+    <string name="game_crash_body">Reason: %1$s
+
+Copy the log and send it: the details are in there.</string>
+    <string name="game_black_hint">the engine stopped without a reason (check the log)</string>
+    <string name="crash_before_title">The app crashed last time</string>
+    <string name="crash_before_body">The reason was saved. Copy the log and send it: everything needed is in there.</string>
 </resources>

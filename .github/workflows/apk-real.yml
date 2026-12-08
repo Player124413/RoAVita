@@ -253,7 +253,7 @@ jobs:
         run: |
           set -eu
           t0=$(date +%s)
-          ./gradlew --no-daemon --console=plain assembleDebug \
+          ./gradlew --no-daemon --console=plain assembleDebug -PversionCode="${{ github.run_number }}" \
               -PrivalsWork="$PWD/../work/.sin-motor" -Pccache="$(command -v ccache)" \
               2>&1 | tail -5
           echo "== capa del port: $(( $(date +%s) - t0 )) s"
@@ -271,7 +271,7 @@ jobs:
           echo "== compilando el APK (CMake: motor traducido + capa de Android), $(date +%T)"
           ccache -z >/dev/null 2>&1 || true
           # --console=plain: sin barras de progreso que no se ven en el log; el progreso sale linea a linea
-          if ! ./gradlew --no-daemon --console=plain --stacktrace assembleDebug \
+          if ! ./gradlew --no-daemon --console=plain --stacktrace assembleDebug -PversionCode="${{ github.run_number }}" \
                  -PrivalsWork="$PWD/../work" -Pccache="$(command -v ccache)" 2>&1 | tee /tmp/b.log; then
             echo "::error title=Gradle assembleDebug::$(grep -E 'error:|FAILURE|What went wrong|Caused by' /tmp/b.log | head -4 | tr '\n' ' | ')"
             exit 1

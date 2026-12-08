@@ -28,6 +28,7 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
     private Prefs prefs;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private boolean statsOn;
+    private boolean startedOk, watchdogOn, errorShown;
     private Toast toast;
 
     static boolean nativeOk = true;
@@ -105,6 +106,45 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
         NativeBridge.start();
         statsOn = prefs.showFps();
         if (statsOn) ui.post(stats);
+        watchStart();
+    }
+
+    /**
+     * El motor arranca en su hilo: si se cae (TRAP, instruccion sin traducir, sin memoria) se queda en
+     * negro para siempre porque nadie miraba running(). Aqui se vigila el arranque y, si no llega a
+     * correr, se muestra el error con el boton de copiar el registro.
+     */
+    private void watchStart() {
+        final long t0 = android.os.SystemClock.elapsedRealtime();
+        ui.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (isFinishing()) return;
+                if (NativeBridge.running()) { startedOk = true; startWatchdog(); return; }
+                long ms = android.os.SystemClock.elapsedRealtime() - t0;
+                if (ms < 8000) { ui.postDelayed(this, 250); return; }   // aun cargando el exe (99 MiB)
+                // o termino (game_ended) o nunca llego a arrancar: en los dos casos hay motivo
+                showGameError(NativeBridge.lastError().isEmpty()
+                        ? getString(R.string.game_black_hint) : NativeBridge.lastError());
+            }
+        }, 250);
+    }
+
+    /** Ya jugando: si el motor termina, no dejar la app colgada en negro. */
+    private void startWatchdog() {
+        if (watchdogOn) return;
+        watchdogOn = true;
+        ui.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (isFinishing()) return;
+                if (!NativeBridge.running()) {
+                    if (!startedOk) { showGameError(NativeBridge.lastError()); return; }
+                    // se cerro el juego (salir desde el menu del juego): volver al Launcher
+                    finish();
+                    return;
+                }
+                ui.postDelayed(this, 1000);
+            }
+        }, 1000);
     }
 
     @Override public void surfaceChanged(SurfaceHolder h, int f, int w, int hh) {
@@ -167,6 +207,37 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
     }
 
     /** START del mando con el dedo en el borde derecho: menu de pausa del port. */
+    /** Error de arranque: se ve en pantalla y se puede copiar el registro para mandarlo. */
+    private void showGameError(String why) {
+        if (errorShown || isFinishing()) return;
+        errorShown = true;
+        String log = NativeBridge.runLog(this);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.game_crash_title)
+                .setMessage(getString(R.string.game_crash_body, why))
+                .setPositiveButton(R.string.copy_log, (d, w) -> copyLog(log))
+                .setNeutralButton(R.string.share_log, (d, w) -> shareLog(log))
+                .setNegativeButton(R.string.close, (d, w) -> { finish(); })
+                .setCancelable(false)
+                .show();
+    }
+
+    private void copyLog(String log) {
+        android.content.ClipboardManager cm =
+                (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("roa-log", log));
+        Toast.makeText(this, R.string.log_copied, Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareLog(String log) {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(android.content.Intent.EXTRA_SUBJECT, "Rivals of Aether Android: registro");
+        i.putExtra(android.content.Intent.EXTRA_TEXT, log);
+        try { startActivity(android.content.Intent.createChooser(i, getString(R.string.share_log))); }
+        catch (Exception e) { copyLog(log); }
+    }
+
     private void openMenu() {
         String[] opts = {getString(R.string.resume), getString(R.string.quick_settings),
                 getString(R.string.exit_launcher)};

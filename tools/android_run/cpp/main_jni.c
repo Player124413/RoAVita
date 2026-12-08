@@ -218,8 +218,10 @@ static void *game_main(void *arg) {
 static void *game_main_body(void *arg) {
     (void)arg;
     ar_where = 0;
-    ar_log("port de Android: arrancando\n");
+    /* el registro en fichero desde el PRIMER mensaje: si se cae antes de configurar, run.txt ya tiene
+       la pista (antes ar_log_set_files iba despues del primer log y ese mensaje se perdia) */
     ar_log_set_files(1, 1);
+    ar_log("port de Android: arrancando\n");
     ar_arena_init();
     ar_mods_init();
     ar_audio_init();

@@ -41,9 +41,24 @@ void ar_log(const char *fmt, ...) {
     if (n < 0) return;
     if (log_logcat) __android_log_write(ANDROID_LOG_INFO, TAG, b);
     if (log_file) {  /* el Launcher deja un registro en la carpeta de guardado */
-        static FILE *f; static int tries;
-        if (!f && !tries) { tries = 1; if (g_cfg.save_dir[0]) { char p[600]; snprintf(p, sizeof p, "%s/run.txt", g_cfg.save_dir); f = fopen(p, "a"); } }
-        if (f) { fputs(b, f); fflush(f); }
+        static FILE *f; static int tries; static long written;
+        if (!f && tries < 8) {      /* 8 intentos: si falla (sin permisos) no se reintenta en cada linea */
+            tries++;
+            char p[600];
+            /* save_dir lo fija la app antes de arrancar; si aun no esta, al lado del juego */
+            const char *dirs[2] = { g_cfg.save_dir, g_cfg.game_dir };
+            for (int i = 0; i < 2 && !f; i++) {
+                if (!dirs[i] || !dirs[i][0]) continue;
+                snprintf(p, sizeof p, "%s/run.txt", dirs[i]);
+                f = fopen(p, "a");
+            }
+        }
+        if (f) {
+            written += (long)strlen(b);
+            fputs(b, f); fflush(f);
+            /* un registro que crece sin parar se come el almacenamiento: 8 MiB y se reinicia */
+            if (written > (8L << 20)) { fclose(f); f = NULL; written = 0; }
+        }
     }
 }
 void ar_log_flush(void) {}

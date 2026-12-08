@@ -426,6 +426,29 @@ def game_files():
         sys.exit("velocidad: CCACHE_DIR con ~ no funciona en Actions (no se expande)")
     if "work-${{ env.EXE_SHA }}" not in wf:
         sys.exit("velocidad: falta la cache de work/ (se retraduce el exe en cada run)")
+    # --- arranque: si el motor se cae no puede quedarse en negro; y el log tiene que poder copiarse ---
+    rga = open(os.path.join(java, "RivalsGameActivity.java"), encoding="utf-8").read()
+    if "watchStart" not in rga or "NativeBridge.running()" not in rga:
+        sys.exit("arranque: nadie vigila running(); un fallo del motor deja la pantalla en negro")
+    if "copy_log" not in rga:
+        sys.exit("arranque: el dialogo de error no deja copiar el registro")
+    nb = open(os.path.join(java, "NativeBridge.java"), encoding="utf-8").read()
+    if "runLog" not in nb or "logcat" not in nb:
+        sys.exit("log: falta NativeBridge.runLog (run.txt + logcat para copiar y mandar)")
+    if "AetherApp" not in open(os.path.join(REPO, "android", "app", "src", "main",
+                                             "AndroidManifest.xml"), encoding="utf-8").read():
+        sys.exit("log: falta AetherApp en el manifest (fallos de Java sin rastro)")
+
+    # --- actualizar sin desinstalar: versionCode tiene que subir y la firma ser la misma ---
+    import re as _r2
+    bgc = _r2.sub(r"//[^\n]*", "", open(os.path.join(REPO, "android", "app", "build.gradle"),
+                                        encoding="utf-8").read())
+    if "System.currentTimeMillis() / 60000L" not in bgc.replace(" ", " "):
+        sys.exit("actualizar: versionCode fijo -> Android no instala encima sin desinstalar")
+    for wf2 in ("apk-real.yml", "apk.yml"):
+        w = open(os.path.join(REPO, ".github", "workflows", wf2), encoding="utf-8").read()
+        if "versionCode" not in w:
+            sys.exit(f"actualizar: {wf2} no pasa un versionCode creciente")
     print(f"game_files: ok (obligatorios {req}, audio {len(audio)}, tex/ en un paquete, "
           f"-O1 al juego y -O2 al port, conversion por fichero temporal)")
 

@@ -9,8 +9,13 @@ android {
         applicationId "com.roa.android"
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName "0.1"
+        // versionCode tiene que SUBIR en cada APK o Android se niega a instalarlo encima
+        // ("app not installed"): de ahi venia el tener que desinstalar antes de actualizar.
+        // Por defecto = minutos desde 2025-01-01 (sale ~630000 hoy y crece solo; cabe en un int).
+        // Se puede fijar a mano con -PversionCode=N.
+        versionCode (project.findProperty('versionCode')
+                ?: ((System.currentTimeMillis() / 60000L) - 28857600L).toInteger()).toInteger()
+        versionName (project.findProperty('versionName') ?: "0.1").toString()
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         externalNativeBuild {
             cmake {
@@ -47,9 +52,31 @@ android {
     // sin work/ (el codigo del juego) no hay motor: la app compila igual y funciona como Launcher.
     // build.sh --datos prepara work/ y pasa -PrivalsWork=... a gradle.
     buildFeatures { buildConfig true }
+    // Firma estable: Android solo deja instalar un APK encima de otro si lo firma la MISMA clave.
+    // La de debug es estable por maquina pero cambia entre equipos y con el keystore por defecto de
+    // Android Studio, y entonces la unica salida es desinstalar. Con un keystore propio (opcional) se
+    // puede actualizar desde cualquier maquina sin borrar nada:
+    //   keystore release.jks + -PstoreFile=... -PstorePassword=... -PkeyAlias=... -PkeyPassword=...
+    def ks = project.findProperty('storeFile')
+    if (ks != null) {
+        signingConfigs {
+            estable {
+                storeFile file(ks)
+                storePassword project.findProperty('storePassword')
+                keyAlias project.findProperty('keyAlias')
+                keyPassword project.findProperty('keyPassword')
+            }
+        }
+    }
     buildTypes {
-        debug { ndk { debugSymbolLevel 'none' } }
-        release { minifyEnabled false }
+        debug {
+            ndk { debugSymbolLevel 'none' }
+            if (ks != null) signingConfig signingConfigs.estable
+        }
+        release {
+            minifyEnabled false
+            if (ks != null) signingConfig signingConfigs.estable
+        }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     // el motor solo se puede compilar si el usuario ha preparado work/ con su copia del juego
