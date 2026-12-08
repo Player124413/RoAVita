@@ -209,6 +209,10 @@ def workflow(out):
         if "workflow_dispatch" not in trig:
             sys.exit("apk-real.yml: falta workflow_dispatch")
         pasos = [x.get("name", "") for x in d2["jobs"]["apk-real"]["steps"]]
+        for f in ("tools/android_run/check_pe.py", "tools/android_run/prep_zip.py",
+                  "tools/android_run/over_list.py"):
+            if not os.path.isfile(os.path.join(REPO, f)):
+                sys.exit(f"apk-real.yml necesita {f} y no esta")
         for obliga in ("Traducir el motor", "Compilar el APK", "Guardar el APK"):
             if not any(obliga in n for n in pasos):
                 sys.exit(f"apk-real.yml: falta el paso '{obliga}'")

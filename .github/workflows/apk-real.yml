@@ -111,6 +111,12 @@ jobs:
           fi
           test -f "$RIVALS_DATA/data.win" || { echo "::error title=Juego::falta data.win"; exit 1; }
           ls "$RIVALS_DATA"/audiogroup*.dat >/dev/null 2>&1 || echo "::warning title=Audio::sin audiogroup*.dat: compilara, pero sin sonido"
+          # el exe tiene que ser un PE x86: si no, la traduccion falla mas adelante con un struct.error
+          # que no dice nada (el comprobador va en un .py aparte: un heredoc dentro de run: | se rompe)
+          if ! python3 tools/android_run/check_pe.py "$EXE"; then
+            echo "::error title=Juego::RivalsofAether.exe no parece un .exe x86 valido"
+            exit 1
+          fi
           echo "### Juego: exe $SZ bytes, data.win $(stat -c %s "$RIVALS_DATA/data.win") bytes" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Gradle
