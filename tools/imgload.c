@@ -6,6 +6,7 @@
    g_delta a los punteros a codigo. La IAT se rellena despues con imp_init() (dispatch.c). */
 #include <stdint.h>
 #include <string.h>
+#include "x86rt.h"
 #include "imgload.h"
 
 uint32_t g_delta;
@@ -38,7 +39,7 @@ int img_load_rd(img_read_fn rd, void *ctx, uint32_t size, img_alloc_fn alloc, im
         if (out->skip_text && !memcmp(s, ".text", 6)) continue;
         if (n && rd(ctx, roff, img + va, n)) return -4;
     }
-    uint32_t delta = (uint32_t)(uintptr_t)img - base0;
+    uint32_t delta = W32_PTR(img) - base0;
     uint32_t tlo = 0, thi = 0;  /* RVA de .text */
     for (uint32_t i = 0; i < nsec; i++) {
         const uint8_t *s = h + opt + optsz + 40 * i;

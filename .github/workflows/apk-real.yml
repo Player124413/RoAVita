@@ -1,0 +1,197 @@
+# Compila el APK DE VERDAD con tu copia del juego, en una maquina de GitHub.
+#
+# Por que existe: el motor es codigo traducido del RivalsofAether.exe (deriva del juego, no se puede subir
+# al repo como codigo). .github/workflows/apk.yml prueba el proyecto con stubs en cada push; este compila
+# el APK real, y solo cuando se lo pides.
+#
+# COMO SE USA (paso a paso en docs/ANDROID_REAL.md):
+#   1) Sube tu ZIP como adjunto de un Release. OJO: el repo es PUBLICO, asi que el Release se ve mientras
+#      exista; por eso este workflow, al terminar, BORRA el Release y el tag (el APK ya esta en Artifacts).
+#      Lo mas facil:  python3 tools/android_run/prep_zip.py "<carpeta del juego>" --subir
+#      (crea el ZIP, lo sube al Release 'juego-privado' y lanza este workflow)
+#   2) O a mano: Releases -> Draft a new release -> tag nuevo -> adjunta el ZIP -> Publish,
+#      y luego Actions -> "APK real con tu juego" -> Run workflow.
+#   3) El ZIP NO se commitea NUNCA al repo: git guarda la historia para siempre y este repo es publico.
+#
+# Tarda 1-2 h (la traduccion del motor es lo que tarda). Los adjuntos de Release admiten hasta 2 GB.
+name: APK real con tu juego
+
+on:
+  workflow_dispatch:
+
+env:
+  GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g'
+
+concurrency:
+  group: apk-real
+  cancel-in-progress: false
+
+jobs:
+  apk-real:
+    name: APK con el motor real
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write   # para borrar el Release (y su ZIP) al terminar
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descargar el ZIP del juego (Release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          # el ZIP va como adjunto de un Release, no en el repo (git guarda la historia: el juego es
+          # privado y este repo es publico). Cualquier tag vale: se coge el ultimo Release con un .zip.
+          # gh api en vez de "gh release list --json" (esa opcion no existe en todas las versiones de gh)
+          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" \
+                  --jq '[.[] | select(.draft==false) | .tag_name] | .[0] // empty')
+          if [ -z "$TAG" ]; then
+            cat <<'FIN'
+          ::error title=Falta el juego::No hay ningun Release con el ZIP. Sube tu archivo:
+            gh release create juego-privado rivals_juego.zip --repo Player124413/RoAVita
+          o por la web (Releases -> Draft a new release -> tag nuevo -> adjunta el ZIP -> Publish).
+          Guia completa: docs/ANDROID_REAL.md
+          FIN
+            exit 1
+          fi
+          echo "Release: $TAG"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --dir /tmp/zip
+          Z=$(ls -t /tmp/zip/*.zip | head -1)
+          echo "ZIP: $Z ($(du -h "$Z" | cut -f1))"
+          echo "RIVALS_ZIP=$Z" >> "$GITHUB_ENV"
+          echo "RIVALS_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+
+      - name: Android SDK + NDK 27 + python
+        run: |
+          set -eu
+          SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}
+          test -d "$SDK" || { echo "::error title=SDK::no esta el SDK de Android"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SM=$(find "$SDK/cmdline-tools" -name sdkmanager 2>/dev/null | head -1)
+          test -n "$SM" || { echo "::error title=SDK::no hay sdkmanager"; exit 1; }
+          if ! "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35' \
+               > /tmp/sdk.log 2>&1; then
+            tail -20 /tmp/sdk.log
+            echo "::error title=sdkmanager::$(tail -3 /tmp/sdk.log | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$SDK/ndk/27.0.12077973" >> "$GITHUB_ENV"
+          python3 -m pip install --quiet numpy pillow
+
+      - name: Descomprimir el juego
+        run: |
+          set -eu
+          mkdir -p /tmp/game
+          unzip -q -o "$RIVALS_ZIP" -d /tmp/game
+          # los ZIP hechos con el Explorador de Windows suelen meterlo todo en una subcarpeta
+          DIR=$(dirname "$(find /tmp/game -maxdepth 4 -iname 'RivalsofAether.exe' | head -1)")
+          test -n "$DIR" && test -d "$DIR" || {
+            echo "::error title=ZIP::no hay RivalsofAether.exe dentro (debe estar en la raiz del ZIP)"; exit 1; }
+          echo "juego en: $DIR"; ls -la "$DIR" | head -20
+          echo "RIVALS_DATA=$DIR" >> "$GITHUB_ENV"
+
+      - name: Comprobar la copia (version y ficheros)
+        run: |
+          set -eu
+          EXE="$RIVALS_DATA/RivalsofAether.exe"
+          SZ=$(stat -c %s "$EXE"); H=$(sha256sum "$EXE" | cut -d' ' -f1)
+          echo "exe: $SZ bytes  sha256 $H"
+          if [ "$H" != "920e149d3bb6acc0c2148e8814af0de2653952e95b4f03bd6b576adfff8d37d8" ]; then
+            echo "::warning title=Version::el exe no es la version probada (puede ser otra de Steam); se intenta igual"
+          fi
+          test -f "$RIVALS_DATA/data.win" || { echo "::error title=Juego::falta data.win"; exit 1; }
+          ls "$RIVALS_DATA"/audiogroup*.dat >/dev/null 2>&1 || echo "::warning title=Audio::sin audiogroup*.dat: compilara, pero sin sonido"
+          echo "### Juego: exe $SZ bytes, data.win $(stat -c %s "$RIVALS_DATA/data.win") bytes" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Gradle
+        run: bash tools/android_run/env_gradle.sh
+
+      - name: Traducir el motor y preparar los datos
+        run: |
+          set -eu
+          # el mismo camino que 'build.sh --datos', paso a paso: petable -> objdump -> funcs -> ebp_in ->
+          # x86all (traduccion) -> dispatch, y luego datacut/texconv/shdrconv
+          W="$PWD/work"; D="$RIVALS_DATA"; mkdir -p "$W"
+          cp "$D/RivalsofAether.exe" "$W/roa.exe"
+          python3 tools/petable.py "$W/roa.exe" "$W/gmltable.json"
+          echo "== desensamblando .text (~700 MB de texto), $(date +%T)"
+          objdump -d -M intel --no-show-raw-insn "$W/roa.exe" | grep -E "^ +[0-9a-f]+:" > "$W/zdis_all.txt"
+          python3 tools/funcs.py "$W/roa.exe" "$W/zdis_all.txt" "$W/gmltable.json" "$W/funciones.tsv"
+          python3 tools/ebp_in.py "$W/zdis_all.txt" "$W/funciones.tsv" "$W/ebp_in.txt"
+          echo "== traduciendo a C con $(nproc) procesos (~1-2 h), $(date +%T)"
+          X86C_EBP_IN="$W/ebp_in.txt" X86C_CONT="$W/funciones.tsv.cont" \
+            python3 tools/x86all.py "$W/roa.exe" "$W/zdis_all.txt" "$W/funciones.tsv" "$W" gml,rt "$(nproc)"
+          python3 tools/dispatch.py "$W/roa.exe" "$W/funciones.tsv" "$W/externas.txt" "$W/dispatch.c"
+          mkdir -p "$W/data" "$W/tex" "$W/shdr"
+          python3 tools/vita_run/datacut.py "$D/data.win" "$W/data"
+          python3 tools/vita_run/texconv.py "$D/data.win" "$W/tex"
+          python3 tools/vita_run/shdrconv.py "$D/data.win" "$W/shdr"
+          (cd "$D" && ls -1 | grep -viE '^(rivalsofaether\.exe|data\.win)$' | while read -r f; do
+             [ -e "$W/data/$f" ] || cp -r "$f" "$W/data/"; done)
+          python3 tools/android_run/over_list.py "$PWD/tools" "$PWD/tools/android_run/cpp" "$W"
+          echo "motor: $(ls "$W"/*.c | wc -l) ficheros C, texturas: $(ls "$W/tex" | wc -l), $(date +%T)"
+          echo "### Motor traducido: $(ls "$W"/*.c | wc -l) ficheros C, $(ls "$W/tex" | wc -l) texturas" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compilar el APK
+        working-directory: android
+        run: |
+          if ! ./gradlew --no-daemon --stacktrace assembleDebug -PrivalsWork="$PWD/../work" > /tmp/b.log 2>&1; then
+            tail -60 /tmp/b.log
+            echo "::error title=Gradle assembleDebug::$(grep -E 'error:|FAILURE|What went wrong|Caused by' /tmp/b.log | head -4 | tr '\n' ' | ')"
+            exit 1
+          fi
+          tail -3 /tmp/b.log
+
+      - name: Comprobar el APK
+        run: |
+          set -eu
+          APK=$(ls -t android/app/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK: $APK ($(du -h "$APK" | cut -f1))"
+          echo "### APK: $(basename "$APK") $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          rm -rf /tmp/apkx && unzip -q "$APK" -d /tmp/apkx
+          find /tmp/apkx/lib -name '*.so' 2>/dev/null | while read -r so; do echo "  $(basename "$so"): $(du -h "$so" | cut -f1)"; done
+          test -n "$(find /tmp/apkx/lib -name '*.so' 2>/dev/null)" || { echo "::error title=APK::no trae libreria nativa"; exit 1; }
+          if command -v readelf >/dev/null; then
+            for so in $(find /tmp/apkx -name '*.so'); do
+              bad=$(readelf -lW "$so" 2>/dev/null | awk '
+                $1=="LOAD" && $NF ~ /^0x[0-9a-fA-F]+$/ {
+                  a = tolower($NF); sub(/^0x/, "", a)
+                  while (length(a) < 8) a = "0" a
+                  if (a < "00004000") n++
+                } END { print n+0 }')
+              [ "$bad" -eq 0 ] || { echo "::error title=APK::$(basename "$so") sin alinear a 16 KiB"; exit 1; }
+            done
+          fi
+          # el .so tiene que traer el motor de verdad (el APK de stubs pesa la mitad y tiene la mitad de simbolos)
+          so=$(find /tmp/apkx -name 'librivals.so' | head -1)
+          echo "librivals.so: $(du -h "$so" | cut -f1), $(nm -D --defined-only "$so" | wc -l) simbolos"
+          echo "### librivals.so: $(du -h "$so" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-apk-con-juego
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # Pase lo que pase, tu juego no se queda publicado: se borra el Release (y su ZIP) y el tag.
+      - name: Borrar el Release con el ZIP
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "${RIVALS_TAG:-}" ]; then
+            echo "no se descargo ningun Release: nada que borrar"
+            exit 0
+          fi
+          gh release delete "$RIVALS_TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag \
+            && echo "Release '$RIVALS_TAG' borrado (tu juego ya no esta publicado)" \
+            || echo "::warning title=Release::no se pudo borrar el Release '$RIVALS_TAG': hazlo tu en la pagina de Releases"

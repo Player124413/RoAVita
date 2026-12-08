@@ -14,6 +14,12 @@ Hablar en español. Estado y tareas: `docs/ROADMAP.md` (leerlo primero). Cifras:
 - En casa la RAM es justa (11,7 GB) y otros proyectos (Touhou) compilan con vitasdk en Windows: antes de compilar en WSL, mirar la RAM libre y los `cc1` en marcha.
 - **Una sola sesión de agente a la vez**: antes de nada, `pgrep -af vita_agent.py` en WSL y `system snapshot` (mirar `foreground`). Si otro proyecto la está usando, esperar.
 
+## Android
+- La capa nativa esta en `tools/android_run/cpp/` (GLES3, OpenSL ES, D3D11 falso con `com_tables.c`, JNI en `main_jni.c`) y la app en `android/` (Aether Launcher, Java). Documento: `docs/ANDROID.md`. Vista previa de la interfaz: `docs/android_preview/index.html`.
+- Probarlo en el PC (sin NDK ni telefono): `python3 tools/android_run/test/run_tests.py` (compila `cpp/` con `-D__ANDROID__` y las cabeceras de mentira de `tools/android_run/mock/`, enlaza todo como `.so` y comprueba los simbolos JNI). Ahora: 443 comprobaciones, 0 fallos, enlace completo ok, sustituciones del motor ok.
+- Compilar el APK: `bash tools/android_run/build.sh --datos "<carpeta del juego>"`. El APK con motor lleva codigo traducido: **privado**, nunca se comparte; el `.gitignore` excluye `android/app/build`, `work/` y los recursos generados del icono.
+- Nada probado en un movil: no decir que funciona en Android sin verlo en uno. `com_tables.c` se genera con `tools/android_run/gen_com_android.py` a partir de las cabeceras de MinGW-w64 (no se guardan en el repo).
+
 ## Reglas del encargo
 - Solo la copia legal de Steam (App 383980). Nada del juego (ni el C traducido) en el repositorio ni en un VPK público: todo eso va en `work/`.
 - 60 fps fijos; RAM < 381 MiB (DMR), VRAM < 112 MiB, informadas en cada build; audio < 1 ms por frame.

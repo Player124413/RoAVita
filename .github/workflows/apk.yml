@@ -1,0 +1,215 @@
+name: APK
+
+# Compila el APK SIN el codigo del juego: los modulos nativos se enlazan con stubs, que es justo lo que hace
+# que la app arranque como Launcher y diga "el APK no trae el motor". Con work/ (tu copia de Steam) el mismo
+# CMake compila el motor de verdad; eso NO puede pasar aqui porque el codigo traducido deriva del juego.
+#
+# Dos trabajos:
+#   apk-stubs  - el APK que se comparte. En cada push y a mano.
+#   apk-motor  - comprueba que el enlace CON motor tambien funciona, usando un dispatch.c de mentira.
+#                No produce APK: valida CMakeLists/over_list/simbolos antes de que lo intentes con work/.
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'android/**'
+      - 'tools/android_run/**'
+      - 'tools/imgload.c'
+      - 'tools/rt_*.c'
+      - 'tools/x86rt.h'
+      - '.github/workflows/apk.yml'
+      - '.github/workflows/apk-real.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g'
+
+jobs:
+  apk-stubs:
+    name: APK con stubs (sin motor)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Los runners de GitHub traen el SDK de Android ya instalado en /usr/local/lib/android/sdk.
+      # No se usa android-actions/setup-android (fallaba y no aporta nada aqui): solo hay que localizar el
+      # sdkmanager y anadir las piezas que falten.
+      - name: Android SDK + NDK 27
+        run: |
+          for d in "$ANDROID_HOME" "$ANDROID_SDK_ROOT" /usr/local/lib/android/sdk; do
+            [ -d "$d/cmdline-tools" ] && SDK="$d" && break
+          done
+          if [ -z "${SDK:-}" ]; then echo "no encuentro el SDK de Android"; ls /usr/local/lib/android || true; exit 1; fi
+          echo "SDK: $SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SM=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -1)
+          echo "sdkmanager: $SM"
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          if ! "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35' > /tmp/sdk.log 2>&1; then
+            tail -20 /tmp/sdk.log
+            echo "::error title=sdkmanager::$(tail -3 /tmp/sdk.log | tr '\n' ' ')"
+            exit 1
+          fi
+          ls "$SDK/ndk/" || echo "::warning::el NDK no aparece en $SDK/ndk"
+
+      - name: Gradle
+        working-directory: android
+        run: |
+          if ! bash ../tools/android_run/env_gradle.sh 2>&1 | tee /tmp/g.log; then
+            # el log no siempre se puede ver: la causa va a la anotacion del run
+            echo "::error title=Gradle fallo::$(tail -3 /tmp/g.log | tr '\n' ' ')"
+            exit 1
+          fi
+
+      - name: Ensayos nativos (rapidos, sin NDK real)
+        run: |
+          if ! python3 tools/android_run/test/run_tests.py 2>&1 | tee /tmp/t.log; then
+            # el detalle va a la anotacion: los logs del runner no siempre son legibles
+            echo "::error title=Ensayos nativos::$(grep -iE 'fallo|error|FALLO|no esta|missing' /tmp/t.log | tail -5 | tr '\n' ' | ')"
+            exit 1
+          fi
+
+      - name: SDK y NDK que vera Gradle
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          test -d "$ANDROID_HOME/platforms/android-35" || { echo "falta platform 35"; exit 1; }
+          test -d "$ANDROID_HOME/ndk" || { echo "falta el NDK"; exit 1; }
+
+      - name: Compilar el APK
+        working-directory: android
+        run: |
+          if ! ./gradlew --no-daemon --stacktrace assembleDebug > /tmp/b.log 2>&1; then
+            tail -40 /tmp/b.log
+            echo "::error title=Gradle assembleDebug::$(grep -E 'error:|FAILURE|What went wrong|Caused by' /tmp/b.log | head -4 | tr '\n' ' | ')"
+            exit 1
+          fi
+          tail -3 /tmp/b.log
+
+      - name: Comprobar el APK
+        run: |
+          APK=$(ls -t android/app/build/outputs/apk/debug/*.apk | head -1)
+          echo "APK: $APK ($(du -h "$APK" | cut -f1))"
+          echo "### APK: $(basename "$APK") $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          unzip -l "$APK" | grep -E 'lib/|classes.dex' || true
+          rm -rf /tmp/apkx && unzip -q "$APK" -d /tmp/apkx
+          SO=$(find /tmp/apkx -name '*.so')
+          if [ -z "$SO" ]; then echo "::error title=APK::el APK no trae ninguna libreria nativa"; exit 1; fi
+          if ! command -v readelf >/dev/null; then
+            echo "::warning::no hay readelf: no se comprueba la alineacion de 16 KiB"
+            exit 0
+          fi
+          # 16 KiB: los .so tienen que estar alineados a 16 KiB (Android 15+ exige 16 KiB de pagina).
+          # Un fichero con secciones NOBITS (bss) da "NULL" en $NF: se ignoran esas lineas.
+          rc=0
+          for so in $SO; do
+            # sin strtonum (mawk no lo tiene): la alineacion es una potencia de 2, asi que basta
+            # comparar el texto en hexadecimal con relleno a la izquierda.
+            bad=$(readelf -lW "$so" 2>/dev/null | awk '
+              $1=="LOAD" && $NF ~ /^0x[0-9a-fA-F]+$/ {
+                a = tolower($NF); sub(/^0x/, "", a)
+                while (length(a) < 8) a = "0" a
+                if (a < "00004000") n++
+              } END { print n+0 }')
+            if [ "$bad" -eq 0 ]; then echo "$(basename "$so"): 16 KiB ok"
+            else echo "::error title=APK::$(basename "$so"): $bad segmento(s) LOAD con menos de 16 KiB de alineacion"; rc=1; fi
+          done
+          exit $rc
+
+      - name: Guardar el APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aether-launcher-stubs
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  apk-motor:
+    name: Enlace con motor (dispatch de mentira)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Los runners de GitHub traen el SDK de Android ya instalado en /usr/local/lib/android/sdk.
+      # No se usa android-actions/setup-android (fallaba y no aporta nada aqui): solo hay que localizar el
+      # sdkmanager y anadir las piezas que falten.
+      - name: Android SDK + NDK 27
+        run: |
+          for d in "$ANDROID_HOME" "$ANDROID_SDK_ROOT" /usr/local/lib/android/sdk; do
+            [ -d "$d/cmdline-tools" ] && SDK="$d" && break
+          done
+          if [ -z "${SDK:-}" ]; then echo "no encuentro el SDK de Android"; ls /usr/local/lib/android || true; exit 1; fi
+          echo "SDK: $SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SM=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -1)
+          echo "sdkmanager: $SM"
+          yes | "$SM" --licenses >/dev/null 2>&1 || true
+          if ! "$SM" --install 'ndk;27.0.12077973' 'build-tools;35.0.0' 'platforms;android-35' > /tmp/sdk.log 2>&1; then
+            tail -20 /tmp/sdk.log
+            echo "::error title=sdkmanager::$(tail -3 /tmp/sdk.log | tr '\n' ' ')"
+            exit 1
+          fi
+          ls "$SDK/ndk/" || echo "::warning::el NDK no aparece en $SDK/ndk"
+
+      # work/ es "codigo del juego" y nunca se sube. Aqui se sustituye por un dispatch.c de mentira MAS
+      # las 21 f_XXXX que sustituye rt_engine.c/port_opts.c: asi CMake recorre el camino real (over_list.py,
+      # -Df_XXXX=orig_XXXX por archivo) y el enlace demuestra que los orig_ existen. Si algo se rompe en ese
+      # camino, se ve aqui y no al intentarlo con la copia de Steam.
+      - name: work/ de mentira
+        run: python3 tools/android_run/fake_work.py work
+      - name: Gradle
+        working-directory: android
+        run: |
+          echo "java: $(java -version 2>&1 | head -1)"
+          echo "gradle del PATH: $(command -v gradle || echo ninguno)"
+          if ! bash ../tools/android_run/env_gradle.sh 2>&1 | tee /tmp/g.log; then
+            echo "::error title=Gradle fallo::$(tail -3 /tmp/g.log | tr '\n' ' ')"
+            exit 1
+          fi
+          chmod +x gradlew
+
+      - name: Compilar con motor (sin APK final)
+        working-directory: android
+        run: |
+          if ! ./gradlew --no-daemon --stacktrace \
+               -PrivalsWork="$PWD/../work" :app:externalNativeBuildDebug > /tmp/m.log 2>&1; then
+            tail -40 /tmp/m.log
+            echo "::error title=Compilar con motor::$(grep -E 'error:|FAILURE|What went wrong|Caused by|over_list' /tmp/m.log | head -4 | tr '\n' ' | ')"
+            exit 1
+          fi
+          tail -3 /tmp/m.log
+
+      - name: Comprobar los simbolos de la libreria
+        run: |
+          # el .so queda en .cxx/ (intermedio) y tambien dentro del APK: se buscan los dos sitios
+          SO=$(find android/app/.cxx android/app/build -name 'librivals.so' 2>/dev/null | head -1)
+          if [ -z "$SO" ]; then
+            echo "::error title=Simbolos::no se encontro librivals.so ni en .cxx ni en build/"
+            exit 1
+          fi
+          echo "librivals.so: $SO ($(du -h "$SO" | cut -f1))"
+          n=$(nm -D --defined-only "$SO" | grep -c ' T orig_')
+          echo "simbolos orig_ (sustituciones del motor aplicadas): $n"
+          [ "$n" -ge 21 ] || { echo "::error title=Simbolos::solo $n sustituciones orig_ (se esperaban 21+)"; exit 1; }
+          echo "### Motor: $n sustituciones aplicadas, librivals.so $(du -h "$SO" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"

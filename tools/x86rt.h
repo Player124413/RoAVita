@@ -3,6 +3,10 @@
 #include <stdint.h>
 #include <string.h>
 
+#if defined(__vita__) || defined(__ANDROID__)
+#define RV_PORT 1
+#endif
+
 typedef union { double d[2]; float f[4]; uint32_t u[4]; uint64_t q[2]; uint16_t w[8]; uint8_t b[16]; } X128;
 typedef uint64_t (*xfn)(uint32_t, uint32_t, uint32_t);
 
@@ -48,9 +52,18 @@ xfn dispatch(uint32_t guest_code_addr);
 void TRAP(uint32_t at);
 void UNIMPL(uint32_t at);
 
+extern X86_TLS uint32_t g_fs_addr;  /* en 64 bits (Android arm64), g_fs vive dentro de la arena de 32 bits */
 #define D(a) ((uint32_t)(a) + g_delta)
+#if defined(__LP64__) || defined(_LP64)
+extern uintptr_t g_mem_base;        /* base de 4 GiB reservada con mmap para punteros invitados de 32 bits */
+#define FS(o) (g_fs_addr + (uint32_t)(o))
+#define P(a) ((void *)(g_mem_base + (uintptr_t)(uint32_t)(a)))
+#define W32_PTR(p) ((uint32_t)((uintptr_t)(p) - g_mem_base))
+#else
 #define FS(o) ((uint32_t)(uintptr_t)&g_fs[0] + (o))
 #define P(a) ((void *)(uintptr_t)(uint32_t)(a))
+#define W32_PTR(p) ((uint32_t)(uintptr_t)(p))
+#endif
 
 static inline uint32_t LD8(uint32_t a) { return *(volatile uint8_t *)P(a); }
 static inline uint32_t LD16(uint32_t a) { uint16_t v; memcpy(&v, P(a), 2); return v; }

@@ -2,3 +2,28 @@ work/
 tools/utmt_cli/
 tools/local.env
 tools/__pycache__/
+
+# App de Android (Aether Launcher): nada generado ni derivado del juego
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/.idea/
+/android/local.properties
+/android/app/src/main/res/mipmap-ldpi/
+/android/app/src/main/res/mipmap-mdpi/
+/android/app/src/main/res/mipmap-hdpi/
+/android/app/src/main/res/mipmap-xhdpi/
+/android/app/src/main/res/mipmap-xxhdpi/
+/android/app/src/main/res/mipmap-xxxhdpi/
+/android/app/src/main/res/drawable-nodpi/
+/android/app/src/main/jniLibs/
+*.apk
+*.aab
+*.hprof
+tools/android_run/__pycache__/
+
+# ZIP con la copia del juego: NUNCA al repo (es publico y git guarda la historia). Va como adjunto de un
+# Release y el workflow "APK real con tu juego" lo borra al terminar (docs/ANDROID_REAL.md).
+.github/inputs/
+rivals_juego.zip
+mi_juego.zip

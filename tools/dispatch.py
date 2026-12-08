@@ -121,8 +121,8 @@ def main():
     w(f"static const uint32_t K[{len(ents)}] = {{" + ",".join(f"0x{a:x}" for a in ents) + "};")
     w(f"static xfn F[{len(ents)}] = {{" + ",".join(f"f_{a:x}" for a in ents) + "};")
     w(f"static const uint{16 if len(ents) < 65536 else 32}_t PG[NPG + 1] = {{" + ",".join(map(str, pg)) + "};")
-    w("""/* cache directa de las llamadas indirectas (solo en la Vita: un hilo) */
-#ifdef __vita__
+    w("""/* cache directa de las llamadas indirectas (en Vita y Android: un hilo de logica) */
+#ifdef RV_PORT
 static struct { uint32_t a; xfn f; } DC[4096];
 static xfn dispatch2(uint32_t a);
 xfn dispatch(uint32_t a) {

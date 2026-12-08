@@ -38,7 +38,10 @@ static void *alloc32(size_t n) { return mmap(0, n, PROT_READ | PROT_WRITE, MAP_P
    guarda en su marco (nunca la comprueba), asi que vale con ceros */
 #define RDATA_N (0x5FC4000u - RDATA_LO)
 
-uint32_t g_esp, g_delta, g_fs[16], g_fpucw = 0x27F;
+uint32_t g_esp, g_delta, g_fs[16], g_fs_addr, g_fpucw = 0x27F;
+#if defined(__LP64__) || defined(_LP64)
+uintptr_t g_mem_base;
+#endif
 double g_fpr[8];
 uint32_t g_ftop, g_fsw;
 static jmp_buf jb;

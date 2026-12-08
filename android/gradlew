@@ -1,0 +1,10 @@
+#!/bin/sh
+# Lanzador del wrapper de Gradle (el .jar lo baja apps/Android Studio la primera vez o lo genera
+# `gradle wrapper`). Si no esta, usa el gradle del PATH.
+DIR=$(cd "$(dirname "$0")" && pwd)
+if [ -f "$DIR/gradle/wrapper/gradle-wrapper.jar" ]; then
+  exec java -classpath "$DIR/gradle/wrapper/gradle-wrapper.jar" org.gradle.wrapper.GradleWrapperMain "$@"
+fi
+if command -v gradle >/dev/null; then exec gradle "$@"; fi
+echo "error: falta gradle. Instalalo o abre android/ con Android Studio (una vez) para generar el wrapper." >&2
+exit 1

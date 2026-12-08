@@ -132,10 +132,10 @@ static inline uint64_t rtn_5556250(uint32_t esp, uint32_t ecx, uint32_t edx) {
 static inline uint64_t rtn_56ac1a0(uint32_t esp, uint32_t ecx, uint32_t edx) { (void)esp; (void)ecx; (void)edx; return 0; }
 #define RTN_POP_56ac1a0 0
 
-/* Mutex::Lock (0x5628550, devuelve al = 1) y Unlock (0x5628560), thiscall sin argumentos. En la Vita el juego
+/* Mutex::Lock (0x5628550, devuelve al = 1) y Unlock (0x5628560), thiscall sin argumentos. En la Vita y Android el juego
    corre en un solo hilo (imports_threads.c no arranca los demas): no hacen nada. En el PC, las originales. */
 uint64_t f_5628550(uint32_t, uint32_t, uint32_t); uint64_t f_5628560(uint32_t, uint32_t, uint32_t);
-#ifdef __vita__
+#ifdef RV_PORT
 static inline uint64_t rtn_5628550(uint32_t esp, uint32_t ecx, uint32_t edx) { (void)esp; (void)ecx; return 1u | ((uint64_t)edx << 32); }
 static inline uint64_t rtn_5628560(uint32_t esp, uint32_t ecx, uint32_t edx) { (void)esp; (void)ecx; return (uint64_t)edx << 32; }
 #else

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Aether Launcher</string>
+    <string name="validator">Juego</string>
+    <string name="mods">Mods</string>
+    <string name="controls">Controles</string>
+    <string name="graphics">Gráficos y rendimiento</string>
+    <string name="play">Jugar</string>
+</resources>

@@ -18,7 +18,7 @@
 #include "../imgload.h"
 static int high_on;  /* H2_HIGHMEM (definicion mas abajo) */
 
-X86_TLS uint32_t g_esp, g_fs[16], g_fpucw = 0x27F;
+X86_TLS uint32_t g_esp, g_fs[16], g_fs_addr, g_fpucw = 0x27F;
 X86_TLS double g_fpr[8];
 X86_TLS uint32_t g_ftop, g_fsw;
 void h2_log(const char *fmt, ...);
