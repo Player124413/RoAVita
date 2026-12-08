@@ -35,7 +35,9 @@ public final class TexturePrep {
     /** Progreso del que lee la UI (texturas listas de total + fase). */
     public static final class Progress {
         public volatile int done, total;
+        public volatile int bad;            // paginas que no se pudieron convertir
         public volatile String phase = "";
+        public volatile String error;       // motivo si se corto (p. ej. sin memoria)
     }
 
     private TexturePrep() {}
@@ -108,6 +110,11 @@ public final class TexturePrep {
     /**
      * Convierte todas las paginas de data.win a tex/ y las empaqueta en tex/paginas.rvz.
      * Devuelve cuantas paginas hizo (0 si data.win no tiene TXTR).
+     *
+     * MEMORIA: en un telefono no caben las 98 paginas a la vez (2048x2048 = 4 MiB de indices cada una,
+     * ~390 MiB, mas el data.win de 99 MiB y los 16 MiB del bitmap: el proceso moria hacia la pagina 89).
+     * Por eso va en dos pasadas: la primera comprime cada pagina a LZ4 y la apunta en un fichero temporal;
+     * la segunda copia ese temporal al paquete final. En memoria solo esta la pagina que se esta viendo.
      */
     public static int prepareTextures(File dataWin, File gameDir, Progress pr) {
         File texDir = new File(gameDir, "tex");
@@ -119,82 +126,118 @@ public final class TexturePrep {
         } catch (Exception e) {
             return 0;
         }
+        try {
+            return prepareTexturesInMemory(d, texDir, pr);
+        } finally {
+            d = null;   // que el data.win se pueda reciclar antes de la segunda pasada
+        }
+    }
+
+    private static int prepareTexturesInMemory(byte[] d, File texDir, Progress pr) {
         int t = chunk(d, "TXTR");
         if (t < 0) return 0;
         int n = u32(d, t + 8);
-        int end = t + 8 + u32(d, t + 4);
-        if (pr != null) pr.total = n;
-        // paginas: huella -> (w,h,pal,idx)
-        List<int[]> heads = new ArrayList<>();
-        List<byte[]> pals = new ArrayList<>(), idxs = new ArrayList<>();
-        Map<Integer, Boolean> seen = new HashMap<>();
-        BitmapFactory.Options opt = new BitmapFactory.Options();
-        opt.inPreferredConfig = Bitmap.Config.ARGB_8888;
-        for (int i = 0; i < n; i++) {
-            int e = u32(d, t + 12 + 4 * i);
-            int a = u32(d, e), b = u32(d, e + 4), c = u32(d, e + 8);
-            int off = (c >= 0 && c + 8 <= d.length && d[c] == (byte) 0x89) ? c : b;
-            if (off < 0 || off >= d.length) continue;
-            Bitmap bm = null;
-            try {
-                bm = BitmapFactory.decodeByteArray(d, off, Math.min(d.length - off, 1 << 26), opt);
-            } catch (Exception ignored) { }
-            if (bm == null) continue;
-            int w = bm.getWidth(), h = bm.getHeight();
-            int[] px = new int[w * h];
-            bm.getPixels(px, 0, w, 0, 0, w, h);
-            bm.recycle();
-            int f = fingerprint(px, w, h);
-            if (seen.put(f, Boolean.TRUE) != null) continue;   // dos paginas con la misma huella (no pasa)
-            byte[] pal = new byte[1024], idx = new byte[w * h];
-            toP8(px, w, h, pal, idx);
-            heads.add(new int[]{f, w, h});
-            pals.add(pal);
-            idxs.add(idx);
-            if (pr != null) pr.done = i + 1;
+        if (pr != null) { pr.total = n; pr.done = 0; }
+        int npidx = 0, bad = 0;
+        File tmp = new File(texDir, ".paginas.tmp");
+        java.io.RandomAccessFile body = null, pack = null;
+        try {
+            body = new java.io.RandomAccessFile(tmp, "rw");
+            body.setLength(0);
+            BitmapFactory.Options opt = new BitmapFactory.Options();
+            opt.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            opt.inJustDecodeBounds = false;
+            int[] head = new int[160 * 5];     // huella, w, h, offset, bytes (como el paquete)
+            for (int i = 0; i < n; i++) {
+                if (npidx >= 160) break;       // el motor lee como maximo 160
+                int e = u32(d, t + 12 + 4 * i);
+                int b = u32(d, e + 4), c = u32(d, e + 8);
+                int off = (c > 0 && c + 8 <= d.length && d[c] == (byte) 0x89) ? c : b;
+                if (off < 0 || off >= d.length) { bad++; continue; }
+                Bitmap bm = null;
+                try {
+                    bm = BitmapFactory.decodeByteArray(d, off, Math.min(d.length - off, 1 << 26), opt);
+                } catch (Throwable ignored) { }
+                if (bm == null) { bad++; if (pr != null) pr.done = i + 1; continue; }
+                int w = bm.getWidth(), h = bm.getHeight();
+                int[] px;
+                try {
+                    px = new int[w * h];
+                    bm.getPixels(px, 0, w, 0, 0, w, h);
+                } finally {
+                    bm.recycle();
+                }
+                int f = fingerprint(px, w, h);
+                byte[] pal = new byte[1024], idx = new byte[w * h];
+                toP8(px, w, h, pal, idx);
+                px = null;
+                byte[] comp = lz4(idx);
+                idx = null;
+                long at = body.length();
+                // alineado a 64 como en texpack.py (el formato queda identico al de la Vita)
+                if (at % 64 != 0) { body.write(new byte[(int) (64 - at % 64)]); at = body.length(); }
+                body.write(pal, 0, 1024);
+                body.write(comp, 0, comp.length);
+                head[npidx * 5] = f;
+                head[npidx * 5 + 1] = w;
+                head[npidx * 5 + 2] = h;
+                head[npidx * 5 + 3] = (int) at;
+                head[npidx * 5 + 4] = comp.length;
+                npidx++;
+                if (pr != null) pr.done = i + 1;
+            }
+            body.close();
+            body = null;
+            // cabecera real del paquete: los offsets son relativos a 8 + 20*npidx
+            int headLen = 8 + 20 * npidx;
+            pack = new java.io.RandomAccessFile(new File(texDir, "paginas.rvz"), "rw");
+            pack.setLength(0);
+            pack.write("RVZ1".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), 0, 4);
+            pack.write(intLE(npidx), 0, 4);
+            for (int i = 0; i < npidx; i++) {
+                pack.write(intLE(head[i * 5]), 0, 4);
+                pack.write(intLE(head[i * 5 + 1]), 0, 4);
+                pack.write(intLE(head[i * 5 + 2]), 0, 4);
+                pack.write(intLE(head[i * 5 + 3] + headLen), 0, 4);
+                pack.write(intLE(head[i * 5 + 4]), 0, 4);
+            }
+            // copiar el cuerpo por trozos (no se carga entero en memoria)
+            java.io.RandomAccessFile src = new java.io.RandomAccessFile(tmp, "r");
+            byte[] buf = new byte[1 << 20];
+            int k;
+            while ((k = src.read(buf)) > 0) pack.write(buf, 0, k);
+            src.close();
+            pack.close();
+            pack = null;
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            // las paginas sueltas ya no hacen falta: el paquete las lleva todas
+            File[] old = texDir.listFiles();
+            if (old != null) for (File f : old) if (f.getName().endsWith(".rvt")) //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            if (pr != null) pr.bad = bad;
+            return npidx;
+        } catch (OutOfMemoryError oom) {
+            // el telefono no tiene mas: se avisa y se deja lo que haya (el motor usa el shader basico)
+            if (pr != null) pr.error = "sin memoria en la pagina " + (pr.done + 1);
+            return npidx;
+        } catch (Throwable e) {
+            if (pr != null) pr.error = String.valueOf(e.getMessage());
+            return npidx;
+        } finally {
+            closeQuietly(body);
+            closeQuietly(pack);
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
         }
-        return writePack(texDir, heads, pals, idxs);
     }
 
-    /** Escribe tex/paginas.rvz (LZ4) y borra los .rvt sueltos si ya estaba todo. */
-    private static int writePack(File texDir, List<int[]> heads, List<byte[]> pals, List<byte[]> idxs) {
-        int count = heads.size();
-        if (count == 0) return 0;
-        List<byte[]> comp = new ArrayList<>(count);
-        int headLen = 8 + 20 * count;
-        ByteArrayOutputStream body = new ByteArrayOutputStream(1 << 20);
-        int[] offs = new int[count];
-        for (int i = 0; i < count; i++) {
-            byte[] c = lz4(idxs.get(i));
-            offs[i] = headLen + body.size();
-            body.write(pals.get(i), 0, 1024);
-            body.write(c, 0, c.length);
-            // alineado a 64 como en texpack.py (el motor no lo exige, pero asi el formato es identico)
-            int pad = (64 - (body.size() % 64)) % 64;
-            for (int k = 0; k < pad; k++) body.write(0);
-            comp.add(c);
-        }
-        try (OutputStream o = new FileOutputStream(new File(texDir, "paginas.rvz"))) {
-            ByteArrayOutputStream head = new ByteArrayOutputStream(headLen);
-            head.write("RVZ1".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1), 0, 4);
-            put32(head, count);
-            for (int i = 0; i < count; i++) {
-                put32(head, heads.get(i)[0]);
-                put32(head, heads.get(i)[1]);
-                put32(head, heads.get(i)[2]);
-                put32(head, offs[i]);
-                put32(head, comp.get(i).length);
-            }
-            o.write(head.toByteArray(), 0, head.toByteArray().length);
-            body.writeTo(o);
-        } catch (Exception e) {
-            return 0;
-        }
-        // ya no hacen falta las paginas sueltas: el paquete las lleva todas
-        File[] old = texDir.listFiles();
-        if (old != null) for (File f : old) if (f.getName().endsWith(".rvt")) //noinspection ResultOfMethodCallIgnored
-            f.delete();
-        return count;
+    private static void closeQuietly(java.io.Closeable c) {
+        if (c != null) try { c.close(); } catch (Exception ignored) { }
+    }
+
+    private static byte[] intLE(int v) {
+        return new byte[]{(byte) v, (byte) (v >>> 8), (byte) (v >>> 16), (byte) (v >>> 24)};
     }
 
     private static void put32(ByteArrayOutputStream o, int v) {

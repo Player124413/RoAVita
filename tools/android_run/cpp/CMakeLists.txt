@@ -7,7 +7,13 @@ project(rivals_android C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-add_compile_options(-O2 -ffast-math -fno-strict-aliasing -w -D__ANDROID__)
+# NIVELES DE OPTIMIZACION (el tiempo de compilar sale casi todo de aqui):
+#  - capa del port: -O2 (son ~25 ficheros a mano; ahi importa la calidad).
+#  - codigo traducido del juego: -O1. Son ~1200 ficheros de 1 MiB y es el 60 % del tiempo total.
+#    Medido en un fichero realista de 2.9 MiB: -O2 tarda 6.09 s, -O1 3.78 s (objeto del mismo tamano:
+#    1.2 MiB). Con -O2 la compilacion eran ~1 h; con -O1 son ~35 min, y con ccache ~2-3 min despues.
+# No hay -O global: cada grupo de ficheros lleva el suyo, asi no dependemos del orden de los flags.
+add_compile_options(-ffast-math -fno-strict-aliasing -w -D__ANDROID__)
 if (CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a")
     add_compile_options(-march=armv8-a)
 elseif (CMAKE_ANDROID_ARCH_ABI STREQUAL "armeabi-v7a")
@@ -59,6 +65,8 @@ endif()
 # y las llamadas desde otros archivos siguen yendo a la version del port, igual que en la Vita.
 # over_list.py deja engine_over.cmake con esos set_source_files_properties.
 if(GAME_C)
+    # -O1 solo al codigo traducido (y a los trozos k#####): ver el comentario de add_compile_options
+    set_source_files_properties(${GAME_SRC} PROPERTIES COMPILE_OPTIONS "-O1")
     # python3 en Linux/macOS; en Windows el lanzador suele ser python o py -3
     if(NOT RIVALS_PYTHON)
         set(RIVALS_PYTHON python3)
@@ -94,8 +102,8 @@ if(GAME_C)
     endforeach()
 endif()
 
-add_library(rivals SHARED
-    # capa del port (este directorio)
+# capa del port (este directorio) + lo compartido con el arnes de PC y la Vita (tools/)
+set(RIVALS_PORT_SRC
     ${CMAKE_CURRENT_SOURCE_DIR}/runtime.c
     ${CMAKE_CURRENT_SOURCE_DIR}/arena.c
     ${CMAKE_CURRENT_SOURCE_DIR}/mods.c
@@ -114,12 +122,16 @@ add_library(rivals SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/imports_locale.c
     ${CMAKE_CURRENT_SOURCE_DIR}/imports_ext.c
     ${CMAKE_CURRENT_SOURCE_DIR}/main_jni.c
-    # compartido con el arnes de PC y la Vita (tools/). rt_native.c y rt_text.c sustituyen funciones
-    # del juego: sin work/ entran las versiones vacias de engine_stubs.c (si no, no enlaza).
+    # rt_native.c y rt_text.c sustituyen funciones del juego: sin work/ entran las vacias de
+    # engine_stubs.c (si no, no enlaza).
     ${CMAKE_CURRENT_SOURCE_DIR}/../../imgload.c
-    ${RIVALS_RT_SRC}
+    ${RIVALS_RT_SRC})
+set_source_files_properties(${RIVALS_PORT_SRC} PROPERTIES COMPILE_OPTIONS "-O2")
+
+add_library(rivals SHARED
+    ${RIVALS_PORT_SRC}
     # generado por build.sh a partir de la copia del usuario: codigo traducido + tabla dispatch()
-    # (sin work/ solo se compila el Launcher)
+    # (sin work/ solo se compila el Launcher). Va con -O1 (ver if(GAME_C))
     ${GAME_SRC})
 # RIVALS_GAME_DIR la fija build.sh: <work>/ del usuario (dispatch.c y los trozos del juego ya generados).
 # Por defecto, ../../work junto a tools/ (asi lo deja tools/android_run/build.sh).

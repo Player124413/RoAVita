@@ -531,15 +531,17 @@ public class AetherLauncherActivity extends AppCompatActivity {
             try {
                 nTex = TexturePrep.prepareTextures(data, dir, pr);
                 nShd = TexturePrep.prepareShaders(data, dir);
-            } catch (Exception e) {
-                err = e.getMessage();
+            } catch (Throwable e) {
+                err = String.valueOf(e.getMessage());
             }
+            if (err == null && pr.error != null) err = pr.error;
             final int t = nTex, sh = nShd;
             final String e2 = err;
             final GameFiles.Inventory after = GameFiles.scan(this, dir);
             runOnUiThread(() -> {
                 show(5);
-                if (e2 != null) toast(getString(R.string.prep_failed, e2));
+                if (e2 != null && t == 0) toast(getString(R.string.prep_failed, e2));
+                else if (e2 != null) toast(getString(R.string.prep_partial, t, sh, e2));
                 else toast(getString(R.string.prep_done, t, sh,
                         human(after.group("tex").bytes + after.group("shdr").bytes)));
             });

@@ -392,8 +392,26 @@ def game_files():
     for need in ('"RVZ1"', '"RVT1"', "unlz4"):
         if need.strip('"') not in tp and need not in tp:
             sys.exit("game_files: TexturePrep no genera el formato que lee el motor: " + need)
+    # --- velocidad: el codigo traducido va con -O1 y la capa del port con -O2 (ver CMakeLists) ---
+    cm = open(os.path.join(RUN, "cpp", "CMakeLists.txt"), encoding="utf-8").read()
+    if 'set_source_files_properties(${GAME_SRC} PROPERTIES COMPILE_OPTIONS "-O1")' not in cm:
+        sys.exit("velocidad: el codigo del juego tiene que compilarse con -O1 (tarda 1.6x menos)")
+    if "${RIVALS_PORT_SRC} PROPERTIES COMPILE_OPTIONS \"-O2\"" not in cm:
+        sys.exit("velocidad: la capa del port tiene que seguir con -O2")
+    if "add_compile_options(-O2" in cm:
+        sys.exit("velocidad: hay un -O2 global que se sumaria al -O1 del juego (gana el ultimo)")
+
+    # --- memoria: la conversion no puede tener las 98 paginas a la vez en RAM ---
+    tp = open(os.path.join(java, "TexturePrep.java"), encoding="utf-8").read()
+    if "idxs.add(" in tp or "pals.add(" in tp:
+        sys.exit("memoria: prepareTextures guarda todas las paginas en RAM (moría hacia la 89)")
+    if ".paginas.tmp" not in tp:
+        sys.exit("memoria: falta el paso a fichero temporal de las paginas comprimidas")
+    if "largeHeap" not in open(os.path.join(REPO, "android", "app", "src", "main",
+                                            "AndroidManifest.xml"), encoding="utf-8").read():
+        sys.exit("memoria: falta android:largeHeap en el manifest")
     print(f"game_files: ok (obligatorios {req}, audio {len(audio)}, tex/ en un paquete, "
-          f"motor y workflow de acuerdo)")
+          f"-O1 al juego y -O2 al port, conversion por fichero temporal)")
 
 def main():
     check_mocks()

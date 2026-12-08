@@ -129,4 +129,5 @@
     <string name="prep_no_data">Import data.win on the Game tab first.</string>
     <string name="prep_uptodate">Everything is already converted (%1$s). Run it again only if you change data.win.</string>
     <string name="prep_failed">Could not read data.win: %1$s</string>
+    <string name="prep_partial">Converted %1$d textures and %2$d shaders; stopped at: %3$s</string>
 </resources>
