@@ -33,9 +33,17 @@ public class AetherApp extends Application {
                 + " | Android " + android.os.Build.VERSION.RELEASE);
         e.printStackTrace(pw);
         pw.flush();
-        try (java.io.FileWriter fw = new java.io.FileWriter(
-                new File(new Prefs(this).saveDir(this), CRASH_FILE), false)) {
-            fw.write(sw.toString());
+        // try-with-resources exige capturar el IOException del close(): aqui TODO va envuelto, porque
+        // estamos en el manejador de fallos y no puede lanzar nada mas.
+        try {
+            File dir = new Prefs(this).saveDir(this);
+            //noinspection ResultOfMethodCallIgnored
+            dir.mkdirs();
+            try (java.io.FileWriter fw = new java.io.FileWriter(new File(dir, CRASH_FILE), false)) {
+                fw.write(sw.toString());
+            }
+        } catch (java.io.IOException | RuntimeException ignored) {
+            // sin sitio donde guardarlo: el fallo original ya se pierde de todas formas
         }
     }
 }
