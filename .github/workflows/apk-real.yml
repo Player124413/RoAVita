@@ -100,9 +100,14 @@ jobs:
           mkdir -p /tmp/game
           unzip -q -o "$RIVALS_ZIP" -d /tmp/game
           # los ZIP hechos con el Explorador de Windows suelen meterlo todo en una subcarpeta
-          DIR=$(dirname "$(find /tmp/game -maxdepth 4 -iname 'RivalsofAether.exe' | head -1)")
-          test -n "$DIR" && test -d "$DIR" || {
-            echo "::error title=ZIP::no hay RivalsofAether.exe dentro (debe estar en la raiz del ZIP)"; exit 1; }
+          # el ZIP tiene que traer el exe; si no, el error se ve aqui y no tres pasos despues
+          EXEF=$(find /tmp/game -maxdepth 4 -iname 'RivalsofAether.exe' | head -1)
+          if [ -z "$EXEF" ]; then
+            echo "::error title=ZIP::no hay RivalsofAether.exe dentro del ZIP; mira el contenido:"
+            find /tmp/game -maxdepth 2 | head -20
+            exit 1
+          fi
+          DIR=$(dirname "$EXEF")
           echo "juego en: $DIR"; ls -la "$DIR" | head -20
           echo "RIVALS_DATA=$DIR" >> "$GITHUB_ENV"
 
@@ -110,6 +115,11 @@ jobs:
         run: |
           set -eu
           EXE="$RIVALS_DATA/RivalsofAether.exe"
+          if [ ! -f "$EXE" ]; then
+            echo "::error title=Juego::no hay RivalsofAether.exe en el ZIP (tiene que estar en la raiz)"
+            echo "  contenido de la carpeta del juego:"; ls -la "$RIVALS_DATA" | head -15
+            exit 1
+          fi
           SZ=$(stat -c %s "$EXE"); H=$(sha256sum "$EXE" | cut -d' ' -f1)
           echo "exe: $SZ bytes  sha256 $H"
           if [ "$H" != "920e149d3bb6acc0c2148e8814af0de2653952e95b4f03bd6b576adfff8d37d8" ]; then
