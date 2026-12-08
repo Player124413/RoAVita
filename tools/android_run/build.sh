@@ -5,15 +5,15 @@
 #   bash tools/android_run/build.sh            solo la app (Launcher y controles); el motor nativo se compila
 #                                              si existe work/ con el codigo del juego, si no se omite.
 #   bash tools/android_run/build.sh --datos <carpeta con RivalsofAether.exe>
-#                                              ademas prepara work/: traduce el exe (x86c.py -> game.c),
-#                                              genera dispatch.c, corta data.win (datacut), convierte tex/ y
-#                                              shdr/ con las herramientas de la Vita y deja todo listo para
-#                                              que CMake compile el motor. La carpeta de salida es PRIVADA:
-#                                              deriva del juego y nunca se sube al repo.
+#                                              ademas prepara work/: traduce el exe (x86c.py -> game.c) y
+#                                              genera dispatch.c, que es lo unico que CMake necesita
+#                                              compilar el motor. Los datos (data.win, tex/, shdr/) NO se
+#                                              tocan: el Launcher los prepara en el telefono al importar
+#                                              (pestana Preparar), asi que un APK sirve para siempre.
 #
 # Requisitos (los mismos que la Vita, mas el SDK de Android):
 #   - Android SDK + NDK (r26 o posterior), JDK 17, gradle;
-#   - python3 con numpy y PIL (datacut/texconv), el compilador x86 de tools/ y su cadena de .c;
+#   - python3 y el compilador x86 de tools/ con su cadena de .c;
 #   - el exe de Steam (Rivals of Aether, x86, YYC) que el usuario ya posee.
 # Variables de entorno: ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME.
 #   TOOLS_BUILD=1  (por defecto) usa el binario de tools/build_all.sh como en la Vita.
