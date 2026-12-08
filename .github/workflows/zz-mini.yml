@@ -1,0 +1,38 @@
+# Compila el APK DE VERDAD con tu copia del juego, en una maquina de GitHub.
+#
+# Por que existe: el motor es codigo traducido del RivalsofAether.exe (deriva del juego, no se puede subir
+# al repo como codigo). .github/workflows/apk.yml prueba el proyecto con stubs en cada push; este compila
+# el APK real, y solo cuando se lo pides.
+#
+# COMO SE USA (paso a paso en docs/ANDROID_REAL.md):
+#   1) Sube tu ZIP como adjunto de un Release. OJO: el repo es PUBLICO, asi que el Release se ve mientras
+#      exista; por eso este workflow, al terminar, BORRA el Release y el tag (el APK ya esta en Artifacts).
+#      Lo mas facil:  python3 tools/android_run/prep_zip.py "<carpeta del juego>" --subir
+#      (crea el ZIP, lo sube al Release 'juego-privado' y lanza este workflow)
+#   2) O a mano: Releases -> Draft a new release -> tag nuevo -> adjunta el ZIP -> Publish,
+#      y luego Actions -> "APK real con tu juego" -> Run workflow.
+#   3) El ZIP NO se commitea NUNCA al repo: git guarda la historia para siempre y este repo es publico.
+#
+# Tarda 1-2 h (la traduccion del motor es lo que tarda). Los adjuntos de Release admiten hasta 2 GB.
+name: APK real con tu juego
+
+on:
+  workflow_dispatch:
+  # GitHub solo registra un workflow cuando se dispara por un evento de la rama (un push). Con solo
+  # workflow_dispatch el archivo se queda invisible (HTTP 404 al lanzarlo a mano). Esta regla NO se
+  # cumple nunca (no existe esta rama), pero hace que Actions lo registre.
+  push:
+    branches: [workflow-registro-no-existe]
+
+env:
+  X: '1'
+jobs:
+  apk-real:
+    name: APK con el motor real
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo hola
