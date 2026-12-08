@@ -4,8 +4,12 @@
    reubica con su propia tabla .reloc: g_delta = base - 0x400000. El codigo traducido pasa por D()
    cada direccion de la imagen que tenia reubicacion (datos y punteros a codigo) y dispatch() resta
    g_delta a los punteros a codigo. La IAT se rellena despues con imp_init() (dispatch.c). */
+
 #include <stdint.h>
 #include <string.h>
+/* este fichero ESCRIBE g_delta al reubicar: x86rt.h la declara const para quien solo la lee (asi el
+   compilador puede constant-plegar D()) y escribible si X86_DELTA_RW esta puesto ANTES de incluir. */
+#define X86_DELTA_RW
 #include "x86rt.h"
 #include "imgload.h"
 

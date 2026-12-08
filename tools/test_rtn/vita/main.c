@@ -6,6 +6,8 @@
    tiempos.txt. La comparacion con el x86 real se hace en el PC: ref.py vita.
    Archivos de entrada: casos.bin y rdata.bin (2 paginas de .rdata del exe: 0x57BD000 y 0x5A33000).
    En Linux, compilar con -no-pie: FS() y los punteros del juego son de 32 bits. */
+/* escribe g_delta (reubicacion de la imagen): ver X86_DELTA_RW en x86rt.h */
+#define X86_DELTA_RW
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>

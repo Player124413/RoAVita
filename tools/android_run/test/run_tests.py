@@ -123,7 +123,9 @@ def over_list(out):
             sys.exit("over_list: no compila " + src)
         for line in subprocess.check_output(["nm", "--defined-only", o]).decode().splitlines():
             sym = line.split()[-1]
-            if sym.startswith("f_") and len(sym) > 8:
+            # f_XXXX: los hay de 6 digitos (f_408ed0, scripts de GML); antes se colaban solo los de 7+
+            # por un len(sym) > 8 y el parser parecia equivocado
+            if sym.startswith("f_") and len(sym) > 2 + 5:
                 real.add(sym[2:])
     if seen != real:
         sys.exit(f"over_list: el parser y nm no coinciden: sobran {sorted(seen - real)}, faltan {sorted(real - seen)}")
@@ -132,7 +134,8 @@ def over_list(out):
 
 def fake_work(out):
     """fake_work.py + over_list.py: es lo que usan el workflow (sin la copia del juego) y el ensayo de enlace
-    con motor. Comprueba el dispatch.c minimo y que el fragmento de CMake sale con las 21 funciones."""
+    con motor. Comprueba el dispatch.c minimo y que el fragmento de CMake sale con una sustitucion por
+    cada f_XXXX que define el port (25 hoy: si se anade una a rt_engine.c, esto lo nota)."""
     game = os.path.join(out, "fake_work")
     if os.path.isdir(game):
         shutil.rmtree(game)
@@ -154,9 +157,20 @@ def fake_work(out):
     if r.returncode:
         sys.exit("fake_work: over_list.py fallo:\n" + r.stdout + r.stderr)
     frag = open(os.path.join(game, "engine_over.cmake")).read()
-    if frag.count("=orig_") != 21:
-        sys.exit(f"fake_work: el fragmento esperaba 21 sustituciones, hay {frag.count('=orig_')}")
-    print("fake_work: ok (dispatch.c minimo + 21 sustituciones, listo para el ensayo de enlace)")
+    # tantas sustituciones como f_XXXX define el port (no un numero fijo: crece con rt_engine.c)
+    import importlib.util as _iu
+    _sp = _iu.spec_from_file_location("over_list", os.path.join(RUN, "over_list.py"))
+    _ov = _iu.module_from_spec(_sp)
+    _sp.loader.exec_module(_ov)
+    esperadas = len(_ov.engine_names(os.path.join(REPO, "tools"), CPP))
+    if frag.count("=orig_") != esperadas:
+        sys.exit(f"fake_work: el fragmento esperaba {esperadas} sustituciones, hay {frag.count('=orig_')}")
+    print(f"fake_work: ok (dispatch.c minimo + {esperadas} sustituciones, listo para el ensayo de enlace)")
+    # --contar: lo usa el workflow de simbolos; tiene que coincidir con lo que se acaba de contar
+    r = subprocess.run([sys.executable, os.path.join(RUN, "over_list.py"), "--contar"],
+                       capture_output=True, text=True)
+    if r.returncode or r.stdout.strip() != str(esperadas):
+        sys.exit(f"over_list.py --contar da {r.stdout.strip()!r} y se esperaban {esperadas}")
 
 
 def workflow(out):

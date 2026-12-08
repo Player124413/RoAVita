@@ -210,6 +210,8 @@ jobs:
           fi
           echo "librivals.so: $SO ($(du -h "$SO" | cut -f1))"
           n=$(nm -D --defined-only "$SO" | grep -c ' T orig_')
+          # cuantas se esperan: lo que dice over_list.py (crece cuando se anade una sustitucion a rt_engine.c)
+          esp=$(python3 tools/android_run/over_list.py --contar 2>/dev/null || echo 25)
           echo "simbolos orig_ (sustituciones del motor aplicadas): $n"
-          [ "$n" -ge 21 ] || { echo "::error title=Simbolos::solo $n sustituciones orig_ (se esperaban 21+)"; exit 1; }
+          [ "$n" -ge "$esp" ] || { echo "::error title=Simbolos::solo $n sustituciones orig_ (se esperaban $esp)"; exit 1; }
           echo "### Motor: $n sustituciones aplicadas, librivals.so $(du -h "$SO" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"

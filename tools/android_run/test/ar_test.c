@@ -16,6 +16,8 @@
 #include <stdint.h>
 #include <sys/stat.h>
 #include <unistd.h>
+/* la prueba ESCRIBE g_delta (ver imgload.c): x86rt.h la declara const para los que solo leen */
+#define X86_DELTA_RW
 #include <android/log.h>
 #include <GLES3/gl3.h>
 #include <SLES/OpenSLES.h>

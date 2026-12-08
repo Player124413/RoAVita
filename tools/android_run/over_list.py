@@ -27,24 +27,30 @@ def engine_names(tools, cpp_dir):
     names = set()
     # rt_engine.c: FN(a) { ... } fuera de los bloques que no se compilan en Android. Se lleva la profundidad
     # de #if/#endif: dentro de __vita__ o de !RV_PORT no hay nombres que renombrar (el #else volveria).
-    depth = excl = 0
+    depth = 0
+    excl = []          # pila: por cada #if abierto, True si estamos en la rama que se excluye
     for line in open(os.path.join(tools, "rt_engine.c"), encoding="utf-8", errors="replace"):
         d = re.match(r"^#\s*(ifdef|ifndef|if)\b", line)
         if d:
             depth += 1
-            if re.match(r"^#\s*ifdef[ \t]+__vita__", line) or re.match(r"^#\s*ifndef[ \t]+RV_PORT", line):
-                excl = depth
+            # OJO: __vita__ puede ir DENTRO de #ifndef RV_PORT (y al reves). Antes se guardaba un solo
+            # "excl = depth" y el bloque interior machacaba al exterior: al salir de el, las funciones
+            # siguientes se daban por excluidas y no se renombraban (f_408ed0, f_4097b0, f_cfca80 de
+            # rt_engine.c). Ahora es una pila y basta con que UN nivel excluya.
+            excl.append(re.match(r"^#\s*ifdef[ \t]+__vita__", line) is not None or
+                        re.match(r"^#\s*ifndef[ \t]+RV_PORT", line) is not None)
             continue
         if re.match(r"^#\s*(else|elif)\b", line):
-            if excl == depth:  # el #else de un bloque excluido si se compila... salvo en los de arriba
-                excl = 0
+            if excl:
+                # el #else de un bloque excluido SI se compila (rv_port/vita); el de uno normal se excluye
+                excl[-1] = not excl[-1]
             continue
         if re.match(r"^#\s*endif\b", line):
-            if excl == depth:
-                excl = 0
+            if excl:
+                excl.pop()
             depth -= 1
             continue
-        if excl:
+        if any(excl):
             continue
         m = re.match(r"^FN\(([0-9a-f]+)\)", line)
         if m:
@@ -75,6 +81,11 @@ def chunks(game):
 
 
 def main():
+    if sys.argv[1:2] == ["--contar"]:
+        # lo usa el workflow: cuantas f_XXXX sustituye el port (el .so con motor tiene que traer esas orig_)
+        repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        print(len(engine_names(os.path.join(repo, "tools"), os.path.join(repo, "tools", "android_run", "cpp"))))
+        sys.exit(0)
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     # normpath: la misma forma que get_filename_component(... ABSOLUTE) de CMake, para que
