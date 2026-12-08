@@ -69,7 +69,7 @@ jobs:
       # dependencias. Antes se bajaba con curl desde services.gradle.org y el paso se quedaba colgado
       # hasta que el runner lo mataba (exit 9).
       - name: Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
           cache-read-only: false
@@ -187,7 +187,7 @@ jobs:
         run: python3 tools/android_run/fake_work.py work
       # setup-gradle deja 'gradle' en el PATH y el lanzador gradlew lo usa (no hay wrapper .jar).
       - name: Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
