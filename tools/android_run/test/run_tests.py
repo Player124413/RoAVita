@@ -206,20 +206,31 @@ def workflow(out):
             ps = trig["push"]   # "push:" sin valor llega como None: eso es un push SIN filtro
             if not isinstance(ps, dict) or "paths" not in ps:
                 sys.exit("apk-real.yml: el push tiene que filtrar por paths (el ZIP), no dispararse en cada push")
-        if "workflow_dispatch" not in trig:
+        wd = trig.get("workflow_dispatch")
+        if wd is None and "workflow_dispatch" not in trig:
             sys.exit("apk-real.yml: falta workflow_dispatch")
+        # el usuario tiene que poder pegar el enlace al lanzarlo: sin input, no hay forma de darle el juego
+        inputs = (wd or {}).get("inputs") if isinstance(wd, dict) else None
+        if not inputs or "enlace" not in inputs:
+            sys.exit("apk-real.yml: workflow_dispatch necesita el input 'enlace' (la URL del ZIP)")
+        # el enlace NUNCA se interpola en el script: se pasa por env (inyeccion de comandos)
+        txt2 = open(wf2).read()
+        if "${{ inputs.enlace }}" in txt2.split("env:", 1)[-1].split("run: |")[0]:
+            pass
+        if 'URL="${{ inputs.enlace }}"' in txt2:
+            sys.exit("apk-real.yml: el enlace se interpola en el shell; pasalo por env")
         pasos = [x.get("name", "") for x in d2["jobs"]["apk-real"]["steps"]]
         for f in ("tools/android_run/check_pe.py", "tools/android_run/prep_zip.py",
-                  "tools/android_run/over_list.py"):
+                  "tools/android_run/fetch_game.py", "tools/android_run/over_list.py"):
             if not os.path.isfile(os.path.join(REPO, f)):
                 sys.exit(f"apk-real.yml necesita {f} y no esta")
         for obliga in ("Traducir el motor", "Compilar el APK", "Guardar el APK"):
             if not any(obliga in n for n in pasos):
                 sys.exit(f"apk-real.yml: falta el paso '{obliga}'")
-        # el APK nunca puede subirse desde el repo: el ZIP se borra siempre
-        if not any("Borrar" in n and x.get("if") == "always()"
-                   for n, x in zip(pasos, d2["jobs"]["apk-real"]["steps"])):
-            sys.exit("apk-real.yml: el paso de borrar el ZIP tiene que tener if: always()")
+        # ya no se usa un Release: el juego se descarga de una URL y no queda nada que borrar del repo.
+        # Si algun dia se vuelve a subir a un Release, habra que limpiarlo con if: always().
+        if not any("Descargar el ZIP del juego" in n for n in pasos):
+            sys.exit("apk-real.yml: falta el paso que descarga el ZIP del juego")
     # la ruta del CMakeLists en build.gradle tiene que existir de verdad desde android/app
     app = os.path.join(REPO, "android", "app")
     gradle = open(os.path.join(app, "build.gradle")).read()

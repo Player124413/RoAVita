@@ -5,15 +5,13 @@
 # el APK real, y solo cuando se lo pides.
 #
 # COMO SE USA (paso a paso en docs/ANDROID_REAL.md):
-#   1) Sube tu ZIP como adjunto de un Release. OJO: el repo es PUBLICO, asi que el Release se ve mientras
-#      exista; por eso este workflow, al terminar, BORRA el Release y el tag (el APK ya esta en Artifacts).
-#      Lo mas facil:  python3 tools/android_run/prep_zip.py "<carpeta del juego>" --subir
-#      (crea el ZIP, lo sube al Release 'juego-privado' y lanza este workflow)
-#   2) O a mano: Releases -> Draft a new release -> tag nuevo -> adjunta el ZIP -> Publish,
-#      y luego Actions -> "APK real con tu juego" -> Run workflow.
-#   3) El ZIP NO se commitea NUNCA al repo: git guarda la historia para siempre y este repo es publico.
+#   1) Sube tu ZIP a donde quieras y copia el enlace (Google Drive, Dropbox, Yandex Disk, OneDrive, o
+#      cualquier URL directa). Nada se sube al repositorio: el workflow solo lo descarga.
+#   2) Actions -> "APK real con tu juego" -> Run workflow -> pega el enlace en el campo "Enlace al ZIP".
+#   3) El APK sale en Artifacts como 'aether-apk-con-juego' (14 dias).
+#   Ayuda para el ZIP:  python3 tools/android_run/prep_zip.py "<carpeta del juego>" 
 #
-# Tarda 1-2 h (la traduccion del motor es lo que tarda). Los adjuntos de Release admiten hasta 2 GB.
+# Tarda 1-2 h (la traduccion del motor es lo que tarda).
 name: APK real con tu juego
 
 on:
@@ -24,6 +22,11 @@ on:
   push:
     paths: ['.github/inputs/juego.zip']
   workflow_dispatch:
+    inputs:
+      enlace:
+        description: 'Enlace de descarga del ZIP del juego (Drive, Dropbox, Yandex Disk o URL directa)'
+        type: string
+        required: false
 
 env:
   GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g'
@@ -38,33 +41,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     permissions:
-      contents: write   # para borrar el Release (y su ZIP) al terminar
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
-      - name: Descargar el ZIP del juego (Release)
+      - name: Descargar el ZIP del juego
+        # el enlace va por env y NO interpolado en el script: una URL con comillas o $ romperia el shell
+        # (y seria una inyeccion de comandos)
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ENLACE: ${{ inputs.enlace }}
         run: |
           set -eu
-          # el ZIP va como adjunto de un Release, no en el repo (git guarda la historia: el juego es
-          # privado y este repo es publico). Cualquier tag vale: se coge el ultimo Release con un .zip.
-          # gh api en vez de "gh release list --json" (esa opcion no existe en todas las versiones de gh)
-          TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" \
-                  --jq '[.[] | select(.draft==false) | .tag_name] | .[0] // empty')
-          if [ -z "$TAG" ]; then
-            echo "::error title=Falta el juego::No hay ningun Release con el ZIP. Subelo con:"
-            echo "  python3 tools/android_run/prep_zip.py \"<carpeta del juego>\" --subir"
-            echo "  (o a mano: Releases -> Draft a new release -> adjunta el ZIP -> Publish)"
-            echo "Guia completa: docs/ANDROID_REAL.md"
+          URL="${ENLACE:-}"
+          # tambien vale un ZIP commiteado a mano en .github/inputs (esta en .gitignore: no se sube solo)
+          if [ -z "$URL" ] && [ -f .github/inputs/juego.zip ]; then
+            URL="file://$PWD/.github/inputs/juego.zip"
+          fi
+          if [ -z "$URL" ]; then
+            echo "::error title=Falta el enlace::Lanza el workflow (Run workflow) con el campo 'Enlace al ZIP'."
+            echo "  Sube tu ZIP a Drive/Dropbox/Yandex y pega el ENLACE (no hace falta tocar el repo)."
+            echo "  Guia: docs/ANDROID_REAL.md"
             exit 1
           fi
-          echo "Release: $TAG"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --dir /tmp/zip
-          Z=$(ls -t /tmp/zip/*.zip | head -1)
-          echo "ZIP: $Z ($(du -h "$Z" | cut -f1))"
-          echo "RIVALS_ZIP=$Z" >> "$GITHUB_ENV"
-          echo "RIVALS_TAG=$TAG" >> "$GITHUB_ENV"
+          mkdir -p /tmp/zip
+          # fetch_game.py entiende enlaces directos y paginas de comparticion (Drive, Dropbox, Yandex, OneDrive)
+          python3 tools/android_run/fetch_game.py "$URL" /tmp/zip/juego.zip
+          echo "RIVALS_ZIP=/tmp/zip/juego.zip" >> "$GITHUB_ENV"
 
       - name: JDK 17
         uses: actions/setup-java@v4
@@ -190,18 +192,3 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-
-      # Pase lo que pase, tu juego no se queda publicado: se borra el Release (y su ZIP) y el tag.
-      - name: Borrar el Release con el ZIP
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -eu
-          if [ -z "${RIVALS_TAG:-}" ]; then
-            echo "no se descargo ningun Release: nada que borrar"
-            exit 0
-          fi
-          gh release delete "$RIVALS_TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag \
-            && echo "Release '$RIVALS_TAG' borrado (tu juego ya no esta publicado)" \
-            || echo "::warning title=Release::no se pudo borrar el Release '$RIVALS_TAG': hazlo tu en la pagina de Releases"

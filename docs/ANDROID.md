@@ -105,11 +105,12 @@ dentro del APK.
 ## Compilar el APK de verdad en GitHub (con tu juego)
 
 `.github/workflows/apk-real.yml` traduce el motor y compila el APK **con tus ficheros** en una máquina de
-GitHub: tú subes un ZIP a un Release, lanzas el workflow a mano y en 1-2 h tienes el APK en *Artifacts*.
-El ZIP se borra solo al terminar (el repo es público). Guía paso a paso: **[ANDROID_REAL.md](ANDROID_REAL.md)**.
+GitHub: subes el ZIP a Drive/Dropbox/Yandex, lanzas el workflow a mano con el **enlace** y en 1-2 h tienes
+el APK en *Artifacts*. El juego no se sube al repositorio. Guía: **[ANDROID_REAL.md](ANDROID_REAL.md)**.
 
 ```bash
-python3 tools/android_run/prep_zip.py "/ruta/a/Rivals of Aether" --subir   # ZIP + Release + workflow
+python3 tools/android_run/prep_zip.py "/ruta/a/Rivals of Aether"   # crea el ZIP y te dice qué hacer
+# luego: Actions -> "APK real con tu juego" -> Run workflow -> pega el enlace
 ```
 
 ## Compilar sin tener el juego (GitHub Actions)
