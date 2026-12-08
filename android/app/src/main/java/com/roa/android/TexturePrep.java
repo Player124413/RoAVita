@@ -41,9 +41,10 @@ public final class TexturePrep {
     private TexturePrep() {}
 
     public static int fingerprint(int[] px, int w, int h) {
-        int x = (2166136261 ^ w) * 16777619;
-        x = (x ^ h) * 16777619;
-        for (int i = 0, n = w * h; i < n; i += STEP) x = (x ^ px[i]) * 16777619;
+        // los dos primos no caben en int: se opera en long y se queda la parte baja (como el uint32 de C)
+        int x = (int) ((0x811C9DC5L ^ w) * 16777619L);
+        x = (int) ((x ^ h) * 16777619L);
+        for (int i = 0, n = w * h; i < n; i += STEP) x = (int) ((x ^ px[i]) * 16777619L);
         return x;
     }
 
@@ -278,7 +279,10 @@ public final class TexturePrep {
             sb.append("n ").append(name).append('\n');
             for (String u : us) sb.append(u).append('\n');
             if (name.contains("Genesis") || name.contains("_bg_")) sb.append("x\n");
-            sb.append("p ").append(body.contains("v_vPosition") ? "3" : "3").append('\n');
+            // p dice si v_vPosition es vec2 (2) o vec3 (3): lo usa el vertex shader que genera gfx_gles.c
+            java.util.regex.Matcher vp = java.util.regex.Pattern
+                    .compile("varying\\s+vec(\\d)\\s+v_vPosition").matcher(body);
+            sb.append("p ").append(vp.find() ? vp.group(1) : "3").append('\n');
             sb.append("---\nprecision highp float;\nuniform sampler2D gm_BaseTexture;\n").append(body).append('\n');
             try (OutputStream o = new FileOutputStream(new File(dir, String.format(java.util.Locale.ROOT, "%08x.txt", hash)))) {
                 o.write(sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -317,8 +321,8 @@ public final class TexturePrep {
     }
 
     private static int fnv(byte[] d, int o, int n) {
-        int x = 2166136261;
-        for (int i = o; i < o + n && i < d.length; i++) x = (x ^ (d[i] & 0xFF)) * 16777619;
+        int x = (int) 0x811C9DC5L;
+        for (int i = o; i < o + n && i < d.length; i++) x = (int) ((x ^ (d[i] & 0xFF)) * 16777619L);
         return x;
     }
 
@@ -327,7 +331,7 @@ public final class TexturePrep {
         int at = src.indexOf("_YY_GLSLES_ 1");
         if (at < 0) return null;
         String body = src.substring(at + 13);
-        body = body.replaceAll("/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
+        body = body.replaceAll("(?s)/\\*.*?\\*/", "").replaceAll("//[^\\n]*", "");
         body = body.replaceAll("precision \\w+ float;", "");
         body = body.replace("\r", "").replace("\t", " ");
         body = body.replaceAll("\\n\\s*\\n+", "\n");
@@ -345,7 +349,7 @@ public final class TexturePrep {
             for (int i = 0; i < nChunks; i++) {
                 int o = u32(d, ps + 32 + 4 * i);
                 if (!new String(d, o, 4, java.nio.charset.StandardCharsets.ISO_8859_1).equals("RDEF")) continue;
-                int c = o + 8, len = u32(d, o + 4);
+                int c = o + 8;
                 int ncb = u32(d, c), cbo = u32(d, c + 4), nrb = u32(d, c + 8), rbo = u32(d, c + 12), ver = u32(d, c + 16);
                 int step = (ver & 0xFFFF) >= 0x500 ? 40 : 24;
                 for (int k = 0; k < nrb; k++) {
@@ -366,7 +370,6 @@ public final class TexturePrep {
                         if (nm.startsWith("$")) nm = nm.substring(1);
                         out.add("u " + nm + " " + so + " " + (vt == 3 ? "f" : "i") + " " + co + " " + (el == 0 ? 1 : el));
                     }
-                    int unused = len;  // (len solo documenta; evita warning de variable si se recorta)
                 }
             }
         } catch (Exception ignored) { }

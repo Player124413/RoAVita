@@ -381,6 +381,14 @@ def game_files():
     if "paginas.rvz" not in gfx:
         sys.exit("game_files: gfx_gles.c no lee tex/paginas.rvz")
     tp = open(os.path.join(java, "TexturePrep.java"), encoding="utf-8").read()
+    # literales que no caben en int: "integer number too large" en el compilador de Java
+    for m in re.finditer(r"(?<![\w.])(\d{10,})(?![\w.])", tp):
+        v = int(m.group(1))
+        if v > 2147483647:
+            sys.exit(f"game_files: TexturePrep tiene un int demasiado grande ({m.group(1)}): usa L")
+    # el LZ4 tiene que escribir la DISTANCIA (i - r), no la posicion del match
+    if "int off = i - r;" not in tp:
+        sys.exit("game_files: lz4 escribe otra cosa que la distancia en el offset")
     for need in ('"RVZ1"', '"RVT1"', "unlz4"):
         if need.strip('"') not in tp and need not in tp:
             sys.exit("game_files: TexturePrep no genera el formato que lee el motor: " + need)
