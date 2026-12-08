@@ -93,9 +93,14 @@ jobs:
           fi
           echo "ANDROID_NDK_HOME=$SDK/ndk/27.0.12077973" >> "$GITHUB_ENV"
           python3 -m pip install --quiet numpy pillow
-          # ccache: sin el, cada run recompila los ~1200 .c del juego (~30 min por ABI)
-          sudo apt-get install -y -qq ccache > /dev/null 2>&1 || sudo apt-get update -qq && sudo apt-get install -y -qq ccache > /dev/null 2>&1
-          ccache --version | head -1
+          # ccache: sin el, cada run recompila los ~1200 .c del juego (~30 min por ABI).
+          # Si no se puede instalar, se compila igual (solo se pierde el ahorro)
+          if ! command -v ccache >/dev/null; then
+            sudo apt-get install -y -qq ccache > /dev/null 2>&1 ||
+              { sudo apt-get update -qq && sudo apt-get install -y -qq ccache > /dev/null 2>&1; } ||
+              echo "::warning title=ccache::no se pudo instalar; cada run recompilara todo"
+          fi
+          ccache --version 2>/dev/null | head -1 || true
 
       - name: Descomprimir el juego
         run: |
