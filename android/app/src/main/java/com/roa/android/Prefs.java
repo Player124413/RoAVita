@@ -47,5 +47,8 @@ public final class Prefs {
     public String layoutJson() { return p.getString("touch_layout", null); }
     public void setLayoutJson(String s) { p.edit().putString("touch_layout", s).apply(); }
     public String enabledMods() { return p.getString("enabled_mods", ""); }
+    /** Idioma de la app: "es", "en", "ru" o "" (el del sistema). Ver LocaleHelper. */
+    public String language() { return p.getString("language", LocaleHelper.SYSTEM); }
+    public void setLanguage(String code) { p.edit().putString("language", code).apply(); }
     public void setEnabledMods(String s) { p.edit().putString("enabled_mods", s).apply(); }
 }

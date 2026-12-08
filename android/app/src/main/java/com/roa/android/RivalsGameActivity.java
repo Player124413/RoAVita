@@ -1,5 +1,6 @@
 package com.roa.android;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -31,6 +32,10 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
 
     static boolean nativeOk = true;
 
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LocaleHelper.wrap(base));
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -61,9 +66,9 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
         } catch (UnsatisfiedLinkError e) {
             nativeOk = false;
             new androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Falta el motor")
-                    .setMessage("Este APK se compiló sin el juego dentro.\n\nCompila con:\n  bash tools/android_run/build.sh --datos \"<carpeta de Rivals of Aether>\"\n\nEl motor deriva de tu copia de Steam y no se puede compartir.")
-                    .setPositiveButton("Cerrar", (d, w) -> finish())
+                    .setTitle(R.string.no_engine_title)
+                    .setMessage(getString(R.string.no_engine_body, "<carpeta de Rivals of Aether>"))
+                    .setPositiveButton(R.string.close, (d, w) -> finish())
                     .setCancelable(false).show();
             return false;
         }
@@ -121,7 +126,7 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
     };
 
     private void toastStats(int steps, int draws) {
-        String t = "PASOS " + steps + "  DIBUJOS " + draws + "  RAM " + NativeBridge.memUsedMb() + " MiB";
+        String t = getString(R.string.stats_line, steps, draws, NativeBridge.memUsedMb());
         if (toast == null) toast = Toast.makeText(this, t, Toast.LENGTH_SHORT);
         else toast.setText(t);
         toast.show();
@@ -163,9 +168,10 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
 
     /** START del mando con el dedo en el borde derecho: menu de pausa del port. */
     private void openMenu() {
-        String[] opts = {"Seguir", "Ajustes rápidos", "Salir al Launcher"};
+        String[] opts = {getString(R.string.resume), getString(R.string.quick_settings),
+                getString(R.string.exit_launcher)};
         new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Pausa")
+                .setTitle(R.string.pause)
                 .setItems(opts, (d, i) -> {
                     if (i == 1) quickSettings();
                     if (i == 2) { NativeBridge.stop(); finish(); }
@@ -173,12 +179,12 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
     }
 
     private void quickSettings() {
-        String[] items = {"Controles táctiles: " + (prefs.touch() ? "sí" : "no"),
-                "Contador de fps: " + (prefs.showFps() ? "sí" : "no"),
-                "Efectos reducidos: " + (prefs.reducedFx() ? "sí" : "no"),
-                "Editar posición de controles"};
+        String[] items = {getString(R.string.quick_touch) + yesNo(prefs.touch()),
+                getString(R.string.quick_fps) + yesNo(prefs.showFps()),
+                getString(R.string.quick_fx) + yesNo(prefs.reducedFx()),
+                getString(R.string.quick_edit)};
         new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Ajustes rápidos")
+                .setTitle(R.string.quick_settings)
                 .setItems(items, (d, i) -> {
                     switch (i) {
                         case 0: prefs.setTouch(!prefs.touch()); break;
@@ -196,18 +202,22 @@ public class RivalsGameActivity extends AppCompatActivity implements SurfaceHold
         overlay.setEditor(true);
         overlay.setOpacity(0.9f);
         new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setMessage("Arrastra cada control a su sitio. Dos dedos sobre un control cambian su tamaño.")
-                .setPositiveButton("Guardar", (d, w) -> {
+                .setMessage(R.string.drawer_hint)
+                .setPositiveButton(R.string.save, (d, w) -> {
                     prefs.setLayoutJson(overlay.toJson());
                     prefs.setTouchOpacity(Math.round(overlayOpacityBack()));
                     overlay.setEditor(false);
                     showOverlayAgain();
                 })
-                .setNegativeButton("Cancelar", (d, w) -> {
+                .setNegativeButton(R.string.cancel, (d, w) -> {
                     overlay.fromJson(prefs.layoutJson());
                     overlay.setEditor(false);
                     showOverlayAgain();
                 }).show();
+    }
+
+    private String yesNo(boolean v) {
+        return getString(v ? R.string.yes : R.string.no);
     }
 
     private float overlayOpacityBack() {

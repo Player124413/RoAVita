@@ -11,6 +11,7 @@ import java.security.MessageDigest;
  * Comprueba que en la carpeta elegida esta el juego y en la version que el port espera.
  * Solo lee y calcula hashes: no copia nada. La comparacion usa el SHA-256 que publica el proyecto para
  * la build de Steam 18481652 (Rivals of Aether 2.1.9.1); con otra build avisa de que no esta probada.
+ * No contiene texto de interfaz: la Activity llama a Result.describe(ctx) y sale en el idioma activo.
  */
 public final class GameValidator {
     public static final long EXE_SIZE = 100625408L;
@@ -23,45 +24,61 @@ public final class GameValidator {
 
     public static final int OK = 0, MISSING = 1, WRONG_VERSION = 2, IO = 3;
 
+    /** Resultado sin texto fijo: el texto se compone en el idioma activo con describe(). */
     public static final class Result {
         public final int code;
-        public final String message;
+        public final String missingFile;
+        public final long[] sizes;      // {tamano real del exe, tamano esperado} si el exe no cuadra
         public final String exeSha;
-        Result(int code, String message, String exeSha) {
-            this.code = code; this.message = message; this.exeSha = exeSha;
+        public final String detail;     // mensaje de la excepcion en IO
+        Result(int code, String missingFile, long[] sizes, String exeSha, String detail) {
+            this.code = code; this.missingFile = missingFile; this.sizes = sizes;
+            this.exeSha = exeSha; this.detail = detail;
         }
         public boolean ok() { return code == OK; }
+
+        public String describe(Context c) {
+            switch (code) {
+                case MISSING:
+                    if (missingFile == null) return c.getString(R.string.val_no_folder);
+                    return c.getString(R.string.val_missing, missingFile);
+                case WRONG_VERSION:
+                    if (sizes != null) return c.getString(R.string.val_wrong_size, sizes[0], sizes[1]);
+                    if (detail != null) return detail; // ya viene traducido (val_wrong_exe / val_wrong_data)
+                    return c.getString(R.string.val_wrong_data);
+                case IO:
+                    return c.getString(R.string.val_read_error, detail == null ? "" : detail);
+                default:
+                    return c.getString(R.string.val_ok);
+            }
+        }
     }
 
     private GameValidator() {}
 
     public static Result check(Context ctx, File dir) {
-        if (dir == null || !dir.isDirectory()) return new Result(MISSING, "La carpeta no existe", null);
+        if (dir == null || !dir.isDirectory())
+            return new Result(MISSING, null, null, null, null);
         for (String n : REQUIRED) {
             if (!new File(dir, n).isFile())
-                return new Result(MISSING, "Falta " + n, null);
+                return new Result(MISSING, n, null, null, null);
         }
         File exe = new File(dir, "RivalsofAether.exe");
         try {
             if (exe.length() != EXE_SIZE) {
-                return new Result(WRONG_VERSION,
-                        "RivalsofAether.exe mide " + exe.length() + " bytes y la build probada " + EXE_SIZE
-                                + ". Puede funcionar, pero no está probada.", null);
+                return new Result(WRONG_VERSION, null, new long[]{exe.length(), EXE_SIZE}, null, null);
             }
             String sha = sha256(exe);
             if (!EXE_SHA256.equalsIgnoreCase(sha)) {
-                return new Result(WRONG_VERSION,
-                        "El ejecutable no es la build 18481652 (2.1.9.1). El port fija direcciones para esa "
-                                + "versión: casi seguro fallará.", sha);
+                return new Result(WRONG_VERSION, null, null, sha, ctx.getString(R.string.val_wrong_exe));
             }
             File data = new File(dir, "data.win");
             if (data.length() != DATA_SIZE) {
-                return new Result(WRONG_VERSION, "data.win no es el de la build probada; los mods pueden "
-                        + "cambiar tamaño y aun así funcionar.", sha);
+                return new Result(WRONG_VERSION, null, null, sha, ctx.getString(R.string.val_wrong_data));
             }
-            return new Result(OK, "Juego verificado: Rivals of Aether 2.1.9.1 (build 18481652)", sha);
+            return new Result(OK, null, null, sha, null);
         } catch (Exception e) {
-            return new Result(IO, "No se pudo leer: " + e.getMessage(), null);
+            return new Result(IO, null, null, null, e.getMessage());
         }
     }
 

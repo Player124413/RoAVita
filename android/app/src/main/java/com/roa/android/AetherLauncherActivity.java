@@ -1,11 +1,11 @@
 package com.roa.android;
 
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -31,17 +31,23 @@ import java.util.List;
  *                resumen del mando conectado.
  *   Graficos     dibujo (0/1/2), efectos, contador, texturas, aspect ratio, filtro, audio.
  *   Jugar        lanza RivalsGameActivity.
+ *   Idioma       castellano, ingles o ruso; todo el texto sale de res/values(-en/-ru).
  */
 public class AetherLauncherActivity extends AppCompatActivity {
     private Prefs prefs;
-    private TextView status;
-    private LinearLayout page;
+    private TextView status, tabsBar;
+    private LinearLayout page, bar;
+    private Button[] tabButtons;
     private ActivityResultLauncher<String[]> pickFiles;
     private ActivityResultLauncher<Uri> pickTree;
     private ActivityResultLauncher<Intent> pickZip;
 
-    private final String[] tabs = {"Juego", "Mods", "Controles", "Gráficos", "Jugar"};
+    private String[] tabs;
     private int tab;
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LocaleHelper.wrap(base));
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -57,6 +63,11 @@ public class AetherLauncherActivity extends AppCompatActivity {
     }
 
     private void buildUi() {
+        tabs = new String[]{
+                getString(R.string.tab_game), getString(R.string.tab_mods),
+                getString(R.string.tab_controls), getString(R.string.tab_graphics),
+                getString(R.string.tab_play), getString(R.string.tab_language)
+        };
         ScrollView sc = new ScrollView(this);
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
@@ -67,12 +78,16 @@ public class AetherLauncherActivity extends AppCompatActivity {
         title.setTextSize(20);
         col.addView(title);
 
-        LinearLayout bar = new LinearLayout(this);
+        bar = new LinearLayout(this);
+        tabButtons = new Button[tabs.length];
         for (int i = 0; i < tabs.length; i++) {
             final int k = i;
             Button bt = new Button(this);
+            bt.setAllCaps(false);
             bt.setText(tabs[i]);
             bt.setOnClickListener(v -> show(k));
+            bt.setPadding(dp(2), dp(2), dp(2), dp(2));
+            tabButtons[i] = bt;
             bar.addView(bt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
         col.addView(bar);
@@ -85,51 +100,57 @@ public class AetherLauncherActivity extends AppCompatActivity {
         col.addView(status);
         sc.addView(col);
         setContentView(sc);
+        markTab(0);
+    }
+
+    /** Resalta la pestana activa: las demas quedan apagadas para que se vea donde estas. */
+    private void markTab(int k) {
+        if (tabButtons == null) return;
+        for (int i = 0; i < tabButtons.length; i++) tabButtons[i].setAlpha(i == k ? 1f : 0.55f);
     }
 
     private void show(int k) {
         tab = k;
+        markTab(k);
         page.removeAllViews();
         switch (k) {
             case 0: pageGame(); break;
             case 1: pageMods(); break;
             case 2: pageControls(); break;
             case 3: pageGraphics(); break;
-            default: pagePlay(); break;
+            case 4: pagePlay(); break;
+            default: pageLanguage(); break;
         }
     }
 
     // --- Juego ---
     private void pageGame() {
         File dir = new File(prefs.gameDirPath(this));
-        addText("Carpeta del juego:\n" + dir.getAbsolutePath());
+        addText(getString(R.string.game_dir, dir.getAbsolutePath()));
         GameValidator.Result r = GameValidator.check(this, dir);
-        addText((r.ok() ? "✔ " : "⚠ ") + r.message);
-        if (r.exeSha != null) addText("SHA-256 del exe:\n" + r.exeSha);
+        addText((r.ok() ? "✔ " : "⚠ ") + r.describe(this));
+        if (r.exeSha != null) addText(getString(R.string.exe_sha, r.exeSha));
         if (!hasAllFiles()) {
-            addText("Para leer el juego desde el almacenamiento hace falta el permiso «Acceso a todos los "
-                    + "archivos»: es el único modo (Android 11 y posteriores no dejan que otra app lea la "
-                    + "carpeta del juego).");
-            addButton("Dar el permiso de archivos", v -> askAllFiles());
+            addText(getString(R.string.need_all_files));
+            addButton(getString(R.string.grant_files), v -> askAllFiles());
         } else {
-            addButton("Importar desde una carpeta del teléfono", v -> chooseFolder());
-            addButton("Importar desde el selector (SAF)", v -> pickTree.launch(null));
+            addButton(getString(R.string.import_folder), v -> chooseFolder());
+            addButton(getString(R.string.import_saf), v -> pickTree.launch(null));
         }
-        addButton("Importar un ZIP del juego", v -> {
+        addButton(getString(R.string.import_zip), v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             i.setType("application/zip");
             i.addCategory(Intent.CATEGORY_OPENABLE);
             pickZip.launch(i);
         });
-        addButton("Validar otra vez", v -> show(0));
-        addButton("Abrir la carpeta en el gestor de archivos", v -> {
+        addButton(getString(R.string.validate_again), v -> show(0));
+        addButton(getString(R.string.open_folder), v -> {
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setType("*/*");
-            try { startActivity(Intent.createChooser(i, "Abrir")); } catch (Exception e) { toast("No hay gestor de archivos"); }
+            try { startActivity(Intent.createChooser(i, getString(R.string.open))); }
+            catch (Exception e) { toast(getString(R.string.no_file_manager)); }
         });
-        addText("Qué se copia: RivalsofAether.exe, data.win, audiogroup*.dat, las DLL de OpenAL, tex/ y shdr/. "
-                + "Las canciones (.ogg) se dejan fuera: pesan gigas y el audio aún se lee del propio data.win. "
-                + "Nada de eso entra en el APK ni en el repositorio.");
+        addText(getString(R.string.what_copied));
     }
 
     // --- almacenamiento: Android 11+ no deja leer Android/data desde otra app; el dueno del telefono concede
@@ -152,7 +173,7 @@ public class AetherLauncherActivity extends AppCompatActivity {
                 } catch (Exception ignored2) { }
             }
         }
-        toast("Da el permiso «Archivos y medios» en Ajustes");
+        toast(getString(R.string.grant_in_settings));
     }
 
     private void chooseFolder() {
@@ -160,13 +181,12 @@ public class AetherLauncherActivity extends AppCompatActivity {
         box.setText("/storage/emulated/0/Android/data/com.roa.android/files/game");
         box.setSelection(box.getText().length());
         new AlertDialog.Builder(this)
-                .setTitle("Carpeta con Rivals of Aether")
-                .setMessage("Escribe la ruta de la carpeta donde está RivalsofAether.exe\n"
-                        + "(por ejemplo la que copiaste del PC).")
+                .setTitle(R.string.folder_title)
+                .setMessage(R.string.folder_hint)
                 .setView(box)
-                .setPositiveButton("Importar", (d, w) -> nativeImport(box.getText().toString().trim()))
-                .setNeutralButton("Elegir…", (d, w) -> pickTree.launch(null))
-                .setNegativeButton("Cancelar", null)
+                .setPositiveButton(R.string.import_, (d, w) -> nativeImport(box.getText().toString().trim()))
+                .setNeutralButton(R.string.choose, (d, w) -> pickTree.launch(null))
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
@@ -180,7 +200,7 @@ public class AetherLauncherActivity extends AppCompatActivity {
     private void onTreePicked(Uri tree) {
         if (tree == null) return;
         DocumentFile d = DocumentFile.fromTreeUri(this, tree);
-        if (d == null) { toast("Carpeta no accesible"); return; }
+        if (d == null) { toast(getString(R.string.folder_no_access)); return; }
         new Thread(() -> {
             File dest = new File(prefs.gameDirPath(this));
             //noinspection ResultOfMethodCallIgnored
@@ -194,7 +214,7 @@ public class AetherLauncherActivity extends AppCompatActivity {
             if (tex != null && tex.isDirectory()) n += copyDir(tex, new File(dest, "tex"));
             if (shdr != null && shdr.isDirectory()) n += copyDir(shdr, new File(dest, "shdr"));
             final int total = n;
-            runOnUiThread(() -> { toast("Copiados " + total + " archivos"); show(0); });
+            runOnUiThread(() -> { toast(getString(R.string.files_copied, total)); show(0); });
         }).start();
     }
     private static String safeName(String n) { return n == null ? "file" : n.replace("/", "_"); }
@@ -237,7 +257,7 @@ public class AetherLauncherActivity extends AppCompatActivity {
                 if (f != null && copy(f, new File(dest, safeName(f.getName())))) n++;
             }
             final int total = n;
-            runOnUiThread(() -> { toast("Copiados " + total + " archivos"); show(0); });
+            runOnUiThread(() -> { toast(getString(R.string.files_copied, total)); show(0); });
         }).start();
     }
 
@@ -271,10 +291,10 @@ public class AetherLauncherActivity extends AppCompatActivity {
                 }
             } catch (Exception ex) {
                 final String m = ex.getMessage();
-                runOnUiThread(() -> toast("ZIP: " + m));
+                runOnUiThread(() -> toast(getString(R.string.zip_error, String.valueOf(m))));
             }
             final int total = n;
-            runOnUiThread(() -> { toast("Extraídos " + total + " archivos"); show(0); });
+            runOnUiThread(() -> { toast(getString(R.string.files_extracted, total)); show(0); });
         }).start();
     }
 
@@ -283,13 +303,14 @@ public class AetherLauncherActivity extends AppCompatActivity {
         ModManager mm = new ModManager(prefs.modsDir(this));
         String enabled = prefs.enabledMods();
         List<ModManager.Mod> mods = mm.scan(enabled);
-        if (mods.isEmpty()) addText("No hay mods. Copia cada mod en su carpeta dentro de:\n" + mm.modsDir.getAbsolutePath());
+        if (mods.isEmpty()) addText(getString(R.string.no_mods, mm.modsDir.getAbsolutePath()));
         for (ModManager.Mod m : mods) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             TextView t = new TextView(this);
-            t.setText((m.enabled ? "☑ " : "☐ ") + m.title + "\n" + (m.author.isEmpty() ? "" : "de " + m.author + " · ")
-                    + m.fileCount + " archivos · " + ModManager.human(m.bytes)
+            t.setText((m.enabled ? "☑ " : "☐ ") + m.title + "\n"
+                    + (m.author.isEmpty() ? "" : getString(R.string.mod_by, m.author))
+                    + getString(R.string.mod_files, m.fileCount, ModManager.human(m.bytes))
                     + (m.description.isEmpty() ? "" : "\n" + m.description));
             t.setTextSize(13);
             t.setOnClickListener(v -> {
@@ -306,9 +327,8 @@ public class AetherLauncherActivity extends AppCompatActivity {
             }
             page.addView(row);
         }
-        addButton("Importar una carpeta de mod", v -> pickModTree.launch(null));
-        addText("Prioridad: el primero activo que trae un archivo gana (data.win, sprites, sonidos...). "
-                + "Los cambios se aplican al motor sin reiniciar el juego.");
+        addButton(getString(R.string.import_mod), v -> pickModTree.launch(null));
+        addText(getString(R.string.mods_priority));
     }
 
     private final ActivityResultLauncher<Uri> pickModTree = registerForActivityResult(
@@ -325,53 +345,59 @@ public class AetherLauncherActivity extends AppCompatActivity {
             if (used != null) {
                 prefs.setEnabledMods(prefs.enabledMods().isEmpty() ? used : prefs.enabledMods() + ";" + used);
             }
-            runOnUiThread(() -> { toast(used != null ? "Mod \"" + used + "\" importado" : "No se pudo copiar el mod"); show(1); });
+            runOnUiThread(() -> {
+                toast(used != null ? getString(R.string.mod_imported, used) : getString(R.string.mod_copy_failed));
+                show(1);
+            });
         }).start();
     });
 
     // --- Controles ---
     private void pageControls() {
-        addSwitch("Controles táctiles", prefs.touch(), v -> { prefs.setTouch(v); NativeBridge.setTouchEnabled(v); });
-        addSwitch("Ocultarlos al conectar un mando", prefs.autoHide(), prefs::setAutoHide);
+        addSwitch(getString(R.string.touch_controls), prefs.touch(), v -> { prefs.setTouch(v); NativeBridge.setTouchEnabled(v); });
+        addSwitch(getString(R.string.hide_on_pad), prefs.autoHide(), prefs::setAutoHide);
         SeekBar op = new SeekBar(this);
         op.setMax(100);
         op.setProgress(prefs.touchOpacity());
+        final TextView opText = addTextRaw(getString(R.string.touch_opacity, prefs.touchOpacity()));
         op.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean u) { prefs.setTouchOpacity(p); }
+            @Override public void onProgressChanged(SeekBar s, int p, boolean u) {
+                prefs.setTouchOpacity(p);
+                opText.setText(getString(R.string.touch_opacity, p));
+            }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
-        addText("Opacidad de los controles: " + prefs.touchOpacity() + " %");
         page.addView(op);
-        addButton("Editar la posición de los controles", v -> startActivity(new Intent(this, LayoutEditorActivity.class)));
-        addText(GamepadMonitorInfo());
+        addButton(getString(R.string.edit_layout), v -> startActivity(new Intent(this, LayoutEditorActivity.class)));
+        addText(gamepadInfo());
     }
 
-    private String GamepadMonitorInfo() {
+    private String gamepadInfo() {
         int[] ids = android.view.InputDevice.getDeviceIds();
-        StringBuilder b = new StringBuilder("Mandos conectados:\n");
+        StringBuilder b = new StringBuilder(getString(R.string.pads_connected));
         int n = 0;
         for (int id : ids) {
             android.view.InputDevice d = android.view.InputDevice.getDevice(id);
-            if (GamepadMonitor.isPad(d)) { b.append("  · ").append(d.getName()).append("\n"); n++; }
+            if (GamepadMonitor.isPad(d)) { b.append("  · ").append(d.getName()).append('\n'); n++; }
         }
-        if (n == 0) b.append("  (ninguno: se usan los controles táctiles)");
+        if (n == 0) b.append(getString(R.string.no_pads));
         return b.toString();
     }
 
     // --- Graficos ---
     private void pageGraphics() {
-        addText("Dibujo");
-        String[] fs = {"Siempre (60 fps)", "Saltar 1 de cada 2 si va lento", "Saltar 2 de cada 3 si va lento"};
+        addText(getString(R.string.draw));
+        String[] fs = {getString(R.string.draw_always), getString(R.string.draw_skip_2), getString(R.string.draw_skip_3)};
         addButton(fs[Math.max(0, Math.min(2, prefs.frameSkip()))], v -> {
             prefs.setFrameSkip((prefs.frameSkip() + 1) % 3); show(3);
         });
-        addSwitch("Efectos reducidos (sin humo, polvo, nubes ni viento)", prefs.reducedFx(), prefs::setReducedFx);
-        addSwitch("Contador de pasos y dibujos por segundo", prefs.showFps(), prefs::setShowFps);
-        addSwitch("Texturas comprimidas .rvt/.rvz (menos RAM)", prefs.texMode(), prefs::setTexMode);
-        addSwitch("Mantener 16:9 (bordes negros)", prefs.keepAspect(), prefs::setKeepAspect);
-        addSwitch("Filtro lineal (activarlo suaviza el pixel art)", prefs.pixelFilter(), prefs::setPixelFilter);
-        addSwitch("Audio (OpenSL ES de baja latencia)", prefs.audio(), prefs::setAudio);
+        addSwitch(getString(R.string.reduced_fx), prefs.reducedFx(), prefs::setReducedFx);
+        addSwitch(getString(R.string.fps_counter), prefs.showFps(), prefs::setShowFps);
+        addSwitch(getString(R.string.tex_compressed), prefs.texMode(), prefs::setTexMode);
+        addSwitch(getString(R.string.keep_aspect), prefs.keepAspect(), prefs::setKeepAspect);
+        addSwitch(getString(R.string.linear_filter), prefs.pixelFilter(), prefs::setPixelFilter);
+        addSwitch(getString(R.string.audio_opensl), prefs.audio(), prefs::setAudio);
         SeekBar vol = new SeekBar(this);
         vol.setMax(100); vol.setProgress(80);
         vol.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -379,11 +405,11 @@ public class AetherLauncherActivity extends AppCompatActivity {
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
-        addText("Volumen");
+        addText(getString(R.string.volume));
         page.addView(vol);
         if (NativeBridge.available()) {
-            addText("Ahora mismo: " + NativeBridge.stepCount() + " pasos/s, " + NativeBridge.drawCount()
-                    + " dibujos/s, " + NativeBridge.memUsedMb() + " MiB de heap del juego.");
+            addText(getString(R.string.stats_now, NativeBridge.stepCount(), NativeBridge.drawCount(),
+                    NativeBridge.memUsedMb()));
         }
     }
 
@@ -391,26 +417,41 @@ public class AetherLauncherActivity extends AppCompatActivity {
     private void pagePlay() {
         File dir = new File(prefs.gameDirPath(this));
         GameValidator.Result r = GameValidator.check(this, dir);
-        addText(r.ok() ? "Listo para jugar." : "Aviso: " + r.message);
+        addText(r.ok() ? getString(R.string.ready_to_play)
+                : getString(R.string.warning_prefix, r.describe(this)));
         Button play = new Button(this);
-        play.setText(NativeBridge.available() ? "Jugar" : "Jugar (motor no incluido)");
+        play.setText(NativeBridge.available() ? getString(R.string.play) : getString(R.string.play_no_engine));
         play.setTextSize(22);
         play.setOnClickListener(v -> {
-            if (!NativeBridge.available()) { toast("Compila con build.sh --datos para incluir el motor"); return; }
+            if (!NativeBridge.available()) { toast(getString(R.string.need_engine_build)); return; }
             startActivity(new Intent(this, RivalsGameActivity.class));
         });
         page.addView(play, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(72)));
-        addText("Los ajustes de mando y controles siguen activos dentro de la partida. Mantén START "
-                + "(mando) o el botón de pausa de la pantalla para el menú.");
+        addText(getString(R.string.game_controls_hint));
+    }
+
+    // --- Idioma ---
+    private void pageLanguage() {
+        String cur = LocaleHelper.current(this);
+        addText(getString(R.string.lang_note));
+        String[] codes = {"es", "en", "ru", LocaleHelper.SYSTEM};
+        for (String code : codes) {
+            boolean active = code.equals(cur);
+            addButton((active ? "● " : "○ ") + LocaleHelper.label(this, code), v -> {
+                LocaleHelper.apply(this, code);
+            });
+        }
     }
 
     // --- ayudas ---
-    private void addText(String s) {
+    private void addText(String s) { addTextRaw(s); }
+    private TextView addTextRaw(String s) {
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(13);
         t.setPadding(0, dp(4), 0, dp(4));
         page.addView(t);
+        return t;
     }
     private void addButton(String s, android.view.View.OnClickListener l) {
         Button b = new Button(this);

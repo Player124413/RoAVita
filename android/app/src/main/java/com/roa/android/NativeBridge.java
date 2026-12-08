@@ -55,7 +55,7 @@ public final class NativeBridge {
     public static int frameTimeMs() { return ok ? frameTimeMsNative() : 0; }
     public static int memUsedMb() { return ok ? memUsedMbNative() : 0; }
     public static String modsSummary() { return ok ? modsSummaryNative() : ""; }
-    public static String lastError() { return ok ? lastErrorNative() : "el APK no trae el motor"; }
+    public static String lastError() { return ok ? lastErrorNative() : Strs.noEngine(); }
 
     private static native void configureNative(String gameDir, String saveDir, String modsDir,
                                                int frameSkip, boolean reducedFx, boolean showFps, boolean texMode,
@@ -86,7 +86,7 @@ public final class NativeBridge {
 
     /** Copia el juego desde una ruta de almacenamiento publica a la carpeta de la app (update: solo lo que falta). */
     public static String importFromStorage(String path, boolean update) {
-        return ok ? importFromStorageNative(path, update ? 1 : 0) : "el APK no trae el motor";
+        return ok ? importFromStorageNative(path, update ? 1 : 0) : Strs.noEngine();
     }
     private static native String importFromStorageNative(String path, int update);
 }

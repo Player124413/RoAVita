@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Русский (values-ru/) -->
+<resources>
+    <string name="app_name">Aether Launcher</string>
+
+    <!-- Вкладки -->
+    <string name="tab_game">Игра</string>
+    <string name="tab_mods">Моды</string>
+    <string name="tab_controls">Управление</string>
+    <string name="tab_graphics">Графика</string>
+    <string name="tab_play">Играть</string>
+
+    <!-- Общее -->
+    <string name="cancel">Отмена</string>
+    <string name="import_">Импорт</string>
+    <string name="choose">Выбрать…</string>
+    <string name="open">Открыть</string>
+    <string name="files_copied">Скопировано файлов: %1$d</string>
+    <string name="files_extracted">Извлечено файлов: %1$d</string>
+
+    <!-- Игра -->
+    <string name="game_dir">Папка игры:\n%1$s</string>
+    <string name="exe_sha">SHA-256 файла exe:\n%1$s</string>
+    <string name="need_all_files">Для чтения игры из памяти нужно разрешение «Доступ ко всем файлам»: это единственный способ (Android 11 и новее не дают другим приложениям читать папку игры).</string>
+    <string name="grant_files">Выдать разрешение на файлы</string>
+    <string name="import_folder">Импортировать из папки телефона</string>
+    <string name="import_saf">Импортировать через выбор файлов (SAF)</string>
+    <string name="import_zip">Импортировать ZIP с игрой</string>
+    <string name="validate_again">Проверить снова</string>
+    <string name="open_folder">Открыть папку в проводнике</string>
+    <string name="no_file_manager">Проводник не найден</string>
+    <string name="what_copied">Что копируется: RivalsofAether.exe, data.win, audiogroup*.dat, DLL OpenAL, tex/ и shdr/. Песни (.ogg) не копируются: они весят гигабайты, а звук пока читается из самого data.win. Ничто из этого не попадает в APK или репозиторий.</string>
+    <string name="grant_in_settings">Выдайте разрешение «Файлы и медиа» в настройках</string>
+    <string name="folder_title">Папка с Rivals of Aether</string>
+    <string name="folder_hint">Введите путь к папке, где лежит RivalsofAether.exe\n(например, та, что вы скопировали с ПК).</string>
+    <string name="folder_no_access">Папка недоступна</string>
+    <string name="zip_error">ZIP: %1$s</string>
+
+    <!-- Моды -->
+    <string name="no_mods">Модов нет. Скопируйте каждый мод в отдельную папку внутри:\n%1$s</string>
+    <string name="mod_by">от %1$s · </string>
+    <string name="mod_files">файлов: %1$d · %2$s</string>
+    <string name="import_mod">Импортировать папку мода</string>
+    <string name="mods_priority">Приоритет: побеждает первый включённый мод, у которого есть этот файл (data.win, спрайты, звуки...). Изменения применяются к движку без перезапуска игры.</string>
+    <string name="mod_imported">Мод «%1$s» импортирован</string>
+    <string name="mod_copy_failed">Не удалось скопировать мод</string>
+
+    <!-- Управление -->
+    <string name="touch_controls">Сенсорное управление</string>
+    <string name="hide_on_pad">Скрывать при подключении геймпада</string>
+    <string name="touch_opacity">Прозрачность управления: %1$d %</string>
+    <string name="edit_layout">Настроить расположение кнопок</string>
+    <string name="pads_connected">Подключённые геймпады:\n</string>
+    <string name="no_pads">  (нет: используется сенсорное управление)</string>
+
+    <!-- Графика -->
+    <string name="draw">Отрисовка</string>
+    <string name="draw_always">Всегда (60 fps)</string>
+    <string name="draw_skip_2">Пропускать 1 из 2 при просадках</string>
+    <string name="draw_skip_3">Пропускать 2 из 3 при просадках</string>
+    <string name="reduced_fx">Упрощённые эффекты (без дыма, пыли, облаков и ветра)</string>
+    <string name="fps_counter">Счётчик шагов и отрисовок в секунду</string>
+    <string name="tex_compressed">Сжатые текстуры .rvt/.rvz (меньше ОЗУ)</string>
+    <string name="keep_aspect">Сохранять 16:9 (чёрные полосы)</string>
+    <string name="linear_filter">Линейная фильтрация (сглаживает пиксель-арт)</string>
+    <string name="audio_opensl">Звук (OpenSL ES с низкой задержкой)</string>
+    <string name="volume">Громкость</string>
+    <string name="stats_now">Сейчас: %1$d шагов/с, %2$d отрисовок/с, %3$d МиБ кучи игры.</string>
+
+    <!-- Играть -->
+    <string name="ready_to_play">Готово к игре.</string>
+    <string name="warning_prefix">Внимание: %1$s</string>
+    <string name="play">Играть</string>
+    <string name="play_no_engine">Играть (движок не включён)</string>
+    <string name="need_engine_build">Соберите с build.sh --datos, чтобы включить движок</string>
+    <string name="game_controls_hint">Настройки геймпада и управления действуют и в бою. Удерживайте START (геймпад) или кнопку паузы на экране для меню.</string>
+
+    <!-- Проверка игры -->
+    <string name="val_no_folder">Папки не существует</string>
+    <string name="val_missing">Отсутствует %1$s</string>
+    <string name="val_wrong_size">RivalsofAether.exe весит %1$d байт, а проверенная сборка — %2$d. Может работать, но не проверено.</string>
+    <string name="val_wrong_exe">Этот exe — не сборка 18481652 (2.1.9.1). Порт использует адреса именно этой версии: почти наверняка будет сбой.</string>
+    <string name="val_wrong_data">data.win не от проверенной сборки; моды могут менять размер, и всё равно работать.</string>
+    <string name="val_ok">Игра проверена: Rivals of Aether 2.1.9.1 (сборка 18481652)</string>
+    <string name="val_read_error">Не удалось прочитать: %1$s</string>
+
+    <!-- В игре -->
+    <string name="no_engine_title">Движок отсутствует</string>
+    <string name="no_engine_body">Этот APK собран без игры внутри.\n\nСоберите так:\n  bash tools/android_run/build.sh --datos "%1$s"\n\nДвижок получается из вашей копии Steam и не может быть выложен.</string>
+    <string name="quick_settings">Быстрые настройки</string>
+    <string name="exit_launcher">Выход в лаунчер</string>
+    <string name="no_engine_short">в APK нет движка</string>
+
+    <!-- Редактор управления -->
+    <string name="lee_add">Добавить кнопку</string>
+    <string name="lee_pick">Нажмите на кнопку, чтобы выбрать</string>
+    <string name="lee_selected">Кнопка: %1$s\nПеретаскивайте; два пальца — размер</string>
+
+    <!-- Язык -->
+    <string name="tab_language">Язык</string>
+    <string name="lang_system">Как в системе (по умолчанию)</string>
+    <string name="lang_note">Язык меняется сразу. «Как в системе» — язык телефона (испанский, если перевода нет).</string>
+    <string name="pause">Пауза</string>
+    <string name="resume">Продолжить</string>
+    <string name="close">Закрыть</string>
+    <string name="save">Сохранить</string>
+    <string name="drawer_hint">Перетащите каждую кнопку на место. Два пальца на кнопке меняют её размер.</string>
+    <string name="visible">видна</string>
+    <string name="quick_touch">Сенсорное управление: </string>
+    <string name="quick_fps">Счётчик fps: </string>
+    <string name="quick_fx">Упрощённые эффекты: </string>
+    <string name="quick_edit">Изменить расположение кнопок</string>
+    <string name="yes">да</string>
+    <string name="no">нет</string>
+    <string name="stats_line">ШАГИ %1$d  ОТРИСОВКИ %2$d  ОЗУ %3$d МиБ</string>
+</resources>

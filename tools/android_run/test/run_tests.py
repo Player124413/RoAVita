@@ -252,6 +252,74 @@ def workflow(out):
     print("workflow: ok (YAML, ruta del CMakeLists y icono del manifest)")
 
 
+def locales():
+    """Idiomas del Launcher: values/ (castellano base), values-en y values-ru con EXACTAMENTE los mismos
+    nombres y los mismos %1$d / %1$s (un formato distinto rompe getString en el telefono, no aqui).
+    Ademas: el codigo no debe quedar con texto de interfaz en castellano fuera de los recursos."""
+    import re
+    import xml.etree.ElementTree as ET
+    res = os.path.join(REPO, "android", "app", "src", "main", "res")
+    java = os.path.join(REPO, "android", "app", "src", "main", "java", "com", "roa", "android")
+
+    def load(lang):
+        d = os.path.join(res, "values" + ("-" + lang if lang else ""), "strings.xml")
+        if not os.path.isfile(d):
+            sys.exit("idiomas: falta " + d)
+        out = {}
+        for e in ET.parse(d).getroot():
+            if e.tag != "string":
+                continue
+            name = e.get("name")
+            if name in out:
+                sys.exit(f"idiomas: {d} repite {name}")
+            out[name] = "".join(e.itertext())
+        return out
+
+    es, en, ru = load(""), load("en"), load("ru")
+    for lang, d in (("en", en), ("ru", ru)):
+        if set(es) != set(d):
+            sys.exit(f"idiomas: {lang} no tiene las mismas claves que values/; faltan "
+                     + str(sorted(set(es) - set(d))) + " sobran " + str(sorted(set(d) - set(es))))
+        for k in es:
+            if re.findall(r"%(\d+\$[a-z])", es[k]) != re.findall(r"%(\d+\$[a-z])", d[k]):
+                sys.exit(f"idiomas: {lang}/{k} usa otros argumentos que es/{k}: "
+                         + str(es[k]) + " / " + str(d[k]))
+        if d["app_name"] != es["app_name"]:
+            sys.exit(f"idiomas: {lang} cambia app_name (el nombre del icono es uno)")
+    if len(es) < 40:
+        sys.exit(f"idiomas: solo {len(es)} cadenas en values/, parece que se perdieron")
+    for k in ("lang_system", "tab_language", "no_engine_title", "val_ok"):
+        if k not in es:
+            sys.exit("idiomas: falta la cadena " + k)
+
+    # el Java ya no lleva el texto del Launcher: todo sale de R.string.*
+    for f in ("AetherLauncherActivity.java", "RivalsGameActivity.java", "LayoutEditorActivity.java",
+              "GameValidator.java", "NativeBridge.java"):
+        src = open(os.path.join(java, f), encoding="utf-8").read()
+        viejas = [t for t in re.findall(r'"([^"\\]{6,})"', src)
+                  if re.search(r"[áéíóúñÁÉÍÓÚÑ¿¡]", t)]
+        if viejas:
+            sys.exit(f"idiomas: {f} aun tiene texto en castellano: {viejas[:3]}")
+    for f in ("AetherLauncherActivity.java", "RivalsGameActivity.java", "LayoutEditorActivity.java"):
+        src = open(os.path.join(java, f), encoding="utf-8").read()
+        if "LocaleHelper.wrap(base)" not in src or "attachBaseContext" not in src:
+            sys.exit(f"idiomas: {f} no aplica el idioma (attachBaseContext + LocaleHelper.wrap)")
+
+    # el sistema tiene que ver los tres idiomas en Ajustes > Idiomas de la app
+    xml = os.path.join(res, "xml", "locales_config.xml")
+    if not os.path.isfile(xml):
+        sys.exit("idiomas: falta res/xml/locales_config.xml")
+    cfg = "".join(ET.parse(xml).getroot().itertext()) + str(ET.parse(xml).getroot().attrib)
+    for lang in ('"es"', '"en"', '"ru"'):
+        if lang not in open(xml, encoding="utf-8").read():
+            sys.exit("idiomas: locales_config.xml no declara " + lang)
+    man = open(os.path.join(REPO, "android", "app", "src", "main", "AndroidManifest.xml"),
+               encoding="utf-8").read()
+    if 'android:localeConfig="@xml/locales_config"' not in man:
+        sys.exit("idiomas: el AndroidManifest no apunta a locales_config")
+    print(f"idiomas: ok ({len(es)} cadenas x3: es/en/ru, sin texto suelto en el Java)")
+
+
 def main():
     check_mocks()
     out = os.path.join(REPO, "work")
@@ -272,6 +340,7 @@ def main():
     over_list(out)
     fake_work(out)
     workflow(out)
+    locales()
     r = subprocess.run([exe])
     sys.exit(r.returncode)
 

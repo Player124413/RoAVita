@@ -1,5 +1,6 @@
 package com.roa.android;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -21,6 +22,10 @@ public class LayoutEditorActivity extends AppCompatActivity {
     private SeekBar size;
     private TextView sel;
     private String selected;
+
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LocaleHelper.wrap(base));
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -53,7 +58,7 @@ public class LayoutEditorActivity extends AppCompatActivity {
         });
         bar.addView(size, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         Switch vis = new Switch(this);
-        vis.setText("visible");
+        vis.setText(R.string.visible);
         vis.setOnCheckedChangeListener((v, on) -> {
             RivalsTouchOverlayView.Ctrl c = view.controls().get(selected);
             if (c != null) { c.visible = on; view.invalidate(); }
@@ -70,7 +75,7 @@ public class LayoutEditorActivity extends AppCompatActivity {
         });
         bar.addView(del);
         Button save = new Button(this);
-        save.setText("Guardar");
+        save.setText(R.string.save);
         save.setOnClickListener(v -> {
             prefs.setLayoutJson(view.toJson());
             finish();
@@ -88,7 +93,7 @@ public class LayoutEditorActivity extends AppCompatActivity {
     private void addMenu() {
         String[] ids = {"stick", "cstick", "btn_a", "btn_b", "btn_lb", "btn_rb", "btn_start"};
         new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Añadir control")
+                .setTitle(R.string.lee_add)
                 .setItems(ids, (d, i) -> {
                     RivalsTouchOverlayView.Ctrl c = view.newCtrl(ids[i]);
                     if (ids[i].startsWith("btn_")) c.buttonMask = maskFor(ids[i]);
@@ -110,7 +115,7 @@ public class LayoutEditorActivity extends AppCompatActivity {
 
     private void refreshSel() {
         RivalsTouchOverlayView.Ctrl c = selected == null ? null : view.controls().get(selected);
-        sel.setText(c == null ? "Toca un control para elegirlo" : "Control: " + c.id + "\nArrastra; dos dedos = tamaño");
+        sel.setText(c == null ? getString(R.string.lee_pick) : getString(R.string.lee_selected, c.id));
         if (c != null) size.setProgress(Math.round((c.r - 0.02f) / 0.18f * 100f));
     }
 }

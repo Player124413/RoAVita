@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English (values-en/) -->
+<resources>
+    <string name="app_name">Aether Launcher</string>
+
+    <!-- Tabs -->
+    <string name="tab_game">Game</string>
+    <string name="tab_mods">Mods</string>
+    <string name="tab_controls">Controls</string>
+    <string name="tab_graphics">Graphics</string>
+    <string name="tab_play">Play</string>
+
+    <!-- Common -->
+    <string name="cancel">Cancel</string>
+    <string name="import_">Import</string>
+    <string name="choose">Choose…</string>
+    <string name="open">Open</string>
+    <string name="files_copied">Copied %1$d files</string>
+    <string name="files_extracted">Extracted %1$d files</string>
+
+    <!-- Game -->
+    <string name="game_dir">Game folder:\n%1$s</string>
+    <string name="exe_sha">Exe SHA-256:\n%1$s</string>
+    <string name="need_all_files">Reading the game from storage needs the «All files access» permission: it is the only way (Android 11 and later do not let another app read the game folder).</string>
+    <string name="grant_files">Grant the files permission</string>
+    <string name="import_folder">Import from a folder on the phone</string>
+    <string name="import_saf">Import with the file picker (SAF)</string>
+    <string name="import_zip">Import a game ZIP</string>
+    <string name="validate_again">Validate again</string>
+    <string name="open_folder">Open the folder in the file manager</string>
+    <string name="no_file_manager">No file manager found</string>
+    <string name="what_copied">What gets copied: RivalsofAether.exe, data.win, audiogroup*.dat, the OpenAL DLLs, tex/ and shdr/. Songs (.ogg) are left out: they take gigabytes and audio is still read from data.win itself. None of it goes into the APK or the repository.</string>
+    <string name="grant_in_settings">Grant the «Files and media» permission in Settings</string>
+    <string name="folder_title">Folder with Rivals of Aether</string>
+    <string name="folder_hint">Type the path of the folder containing RivalsofAether.exe\n(for example the one you copied from your PC).</string>
+    <string name="folder_no_access">Folder not accessible</string>
+    <string name="zip_error">ZIP: %1$s</string>
+
+    <!-- Mods -->
+    <string name="no_mods">No mods. Copy each mod into its own folder inside:\n%1$s</string>
+    <string name="mod_by">by %1$s · </string>
+    <string name="mod_files">%1$d files · %2$s</string>
+    <string name="import_mod">Import a mod folder</string>
+    <string name="mods_priority">Priority: the first enabled mod that has a file wins (data.win, sprites, sounds...). Changes apply to the engine without restarting the game.</string>
+    <string name="mod_imported">Mod «%1$s» imported</string>
+    <string name="mod_copy_failed">Could not copy the mod</string>
+
+    <!-- Controls -->
+    <string name="touch_controls">Touch controls</string>
+    <string name="hide_on_pad">Hide them when a gamepad is connected</string>
+    <string name="touch_opacity">Controls opacity: %1$d %</string>
+    <string name="edit_layout">Edit the control positions</string>
+    <string name="pads_connected">Connected gamepads:\n</string>
+    <string name="no_pads">  (none: touch controls are used)</string>
+
+    <!-- Graphics -->
+    <string name="draw">Drawing</string>
+    <string name="draw_always">Always (60 fps)</string>
+    <string name="draw_skip_2">Skip 1 in 2 when slow</string>
+    <string name="draw_skip_3">Skip 2 in 3 when slow</string>
+    <string name="reduced_fx">Reduced effects (no smoke, dust, clouds or wind)</string>
+    <string name="fps_counter">Steps and draws per second counter</string>
+    <string name="tex_compressed">Compressed .rvt/.rvz textures (less RAM)</string>
+    <string name="keep_aspect">Keep 16:9 (black bars)</string>
+    <string name="linear_filter">Linear filter (smooths pixel art when enabled)</string>
+    <string name="audio_opensl">Audio (low-latency OpenSL ES)</string>
+    <string name="volume">Volume</string>
+    <string name="stats_now">Right now: %1$d steps/s, %2$d draws/s, %3$d MiB of game heap.</string>
+
+    <!-- Play -->
+    <string name="ready_to_play">Ready to play.</string>
+    <string name="warning_prefix">Warning: %1$s</string>
+    <string name="play">Play</string>
+    <string name="play_no_engine">Play (engine not included)</string>
+    <string name="need_engine_build">Build with build.sh --datos to include the engine</string>
+    <string name="game_controls_hint">Gamepad and control settings stay active during the match. Hold START (gamepad) or the on-screen pause button for the menu.</string>
+
+    <!-- Validator -->
+    <string name="val_no_folder">The folder does not exist</string>
+    <string name="val_missing">Missing %1$s</string>
+    <string name="val_wrong_size">RivalsofAether.exe is %1$d bytes and the tested build is %2$d. It may work, but it is not tested.</string>
+    <string name="val_wrong_exe">The executable is not build 18481652 (2.1.9.1). The port fixes addresses for that version: it will almost certainly fail.</string>
+    <string name="val_wrong_data">data.win is not the one from the tested build; mods can change its size and still work.</string>
+    <string name="val_ok">Game verified: Rivals of Aether 2.1.9.1 (build 18481652)</string>
+    <string name="val_read_error">Could not read: %1$s</string>
+
+    <!-- In game -->
+    <string name="no_engine_title">Engine missing</string>
+    <string name="no_engine_body">This APK was built without the game inside.\n\nBuild with:\n  bash tools/android_run/build.sh --datos "%1$s"\n\nThe engine comes from your Steam copy and cannot be shared.</string>
+    <string name="quick_settings">Quick settings</string>
+    <string name="exit_launcher">Back to the Launcher</string>
+    <string name="no_engine_short">the APK does not include the engine</string>
+
+    <!-- Control editor -->
+    <string name="lee_add">Add control</string>
+    <string name="lee_pick">Tap a control to select it</string>
+    <string name="lee_selected">Control: %1$s\nDrag; two fingers = size</string>
+
+    <!-- Language -->
+    <string name="tab_language">Language</string>
+    <string name="lang_system">Same as system (default)</string>
+    <string name="lang_note">The language changes immediately. «Same as system» uses the phone language (Spanish if it is not translated).</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="close">Close</string>
+    <string name="save">Save</string>
+    <string name="drawer_hint">Drag each control into place. Two fingers on a control change its size.</string>
+    <string name="visible">visible</string>
+    <string name="quick_touch">Touch controls: </string>
+    <string name="quick_fps">FPS counter: </string>
+    <string name="quick_fx">Reduced effects: </string>
+    <string name="quick_edit">Edit control positions</string>
+    <string name="yes">yes</string>
+    <string name="no">no</string>
+    <string name="stats_line">STEPS %1$d  DRAWS %2$d  RAM %3$d MiB</string>
+</resources>

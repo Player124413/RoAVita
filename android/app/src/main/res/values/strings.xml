@@ -1,9 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Castellano: idioma base del proyecto (values/). Los otros en values-en/ y values-ru/. -->
 <resources>
     <string name="app_name">Aether Launcher</string>
-    <string name="validator">Juego</string>
-    <string name="mods">Mods</string>
-    <string name="controls">Controles</string>
-    <string name="graphics">Gráficos y rendimiento</string>
+
+    <!-- Pesbadas -->
+    <string name="tab_game">Juego</string>
+    <string name="tab_mods">Mods</string>
+    <string name="tab_controls">Controles</string>
+    <string name="tab_graphics">Gráficos</string>
+    <string name="tab_play">Jugar</string>
+
+    <!-- Comun -->
+    <string name="cancel">Cancelar</string>
+    <string name="import_">Importar</string>
+    <string name="choose">Elegir…</string>
+    <string name="open">Abrir</string>
+    <string name="files_copied">Copiados %1$d archivos</string>
+    <string name="files_extracted">Extraídos %1$d archivos</string>
+
+    <!-- Juego -->
+    <string name="game_dir">Carpeta del juego:\n%1$s</string>
+    <string name="exe_sha">SHA-256 del exe:\n%1$s</string>
+    <string name="need_all_files">Para leer el juego desde el almacenamiento hace falta el permiso «Acceso a todos los archivos»: es el único modo (Android 11 y posteriores no dejan que otra app lea la carpeta del juego).</string>
+    <string name="grant_files">Dar el permiso de archivos</string>
+    <string name="import_folder">Importar desde una carpeta del teléfono</string>
+    <string name="import_saf">Importar desde el selector (SAF)</string>
+    <string name="import_zip">Importar un ZIP del juego</string>
+    <string name="validate_again">Validar otra vez</string>
+    <string name="open_folder">Abrir la carpeta en el gestor de archivos</string>
+    <string name="no_file_manager">No hay gestor de archivos</string>
+    <string name="what_copied">Qué se copia: RivalsofAether.exe, data.win, audiogroup*.dat, las DLL de OpenAL, tex/ y shdr/. Las canciones (.ogg) se dejan fuera: pesan gigas y el audio aún se lee del propio data.win. Nada de eso entra en el APK ni en el repositorio.</string>
+    <string name="grant_in_settings">Da el permiso «Archivos y medios» en Ajustes</string>
+    <string name="folder_title">Carpeta con Rivals of Aether</string>
+    <string name="folder_hint">Escribe la ruta de la carpeta donde está RivalsofAether.exe\n(por ejemplo la que copiaste del PC).</string>
+    <string name="folder_no_access">Carpeta no accesible</string>
+    <string name="zip_error">ZIP: %1$s</string>
+
+    <!-- Mods -->
+    <string name="no_mods">No hay mods. Copia cada mod en su carpeta dentro de:\n%1$s</string>
+    <string name="mod_by">de %1$s · </string>
+    <string name="mod_files">%1$d archivos · %2$s</string>
+    <string name="import_mod">Importar una carpeta de mod</string>
+    <string name="mods_priority">Prioridad: el primero activo que trae un archivo gana (data.win, sprites, sonidos...). Los cambios se aplican al motor sin reiniciar el juego.</string>
+    <string name="mod_imported">Mod «%1$s» importado</string>
+    <string name="mod_copy_failed">No se pudo copiar el mod</string>
+
+    <!-- Controles -->
+    <string name="touch_controls">Controles táctiles</string>
+    <string name="hide_on_pad">Ocultarlos al conectar un mando</string>
+    <string name="touch_opacity">Opacidad de los controles: %1$d %</string>
+    <string name="edit_layout">Editar la posición de los controles</string>
+    <string name="pads_connected">Mandos conectados:\n</string>
+    <string name="no_pads">  (ninguno: se usan los controles táctiles)</string>
+
+    <!-- Gráficos -->
+    <string name="draw">Dibujo</string>
+    <string name="draw_always">Siempre (60 fps)</string>
+    <string name="draw_skip_2">Saltar 1 de cada 2 si va lento</string>
+    <string name="draw_skip_3">Saltar 2 de cada 3 si va lento</string>
+    <string name="reduced_fx">Efectos reducidos (sin humo, polvo, nubes ni viento)</string>
+    <string name="fps_counter">Contador de pasos y dibujos por segundo</string>
+    <string name="tex_compressed">Texturas comprimidas .rvt/.rvz (menos RAM)</string>
+    <string name="keep_aspect">Mantener 16:9 (bordes negros)</string>
+    <string name="linear_filter">Filtro lineal (activarlo suaviza el pixel art)</string>
+    <string name="audio_opensl">Audio (OpenSL ES de baja latencia)</string>
+    <string name="volume">Volumen</string>
+    <string name="stats_now">Ahora mismo: %1$d pasos/s, %2$d dibujos/s, %3$d MiB de heap del juego.</string>
+
+    <!-- Jugar -->
+    <string name="ready_to_play">Listo para jugar.</string>
+    <string name="warning_prefix">Aviso: %1$s</string>
     <string name="play">Jugar</string>
+    <string name="play_no_engine">Jugar (motor no incluido)</string>
+    <string name="need_engine_build">Compila con build.sh --datos para incluir el motor</string>
+    <string name="game_controls_hint">Los ajustes de mando y controles siguen activos dentro de la partida. Mantén START (mando) o el botón de pausa de la pantalla para el menú.</string>
+
+    <!-- Validador -->
+    <string name="val_no_folder">La carpeta no existe</string>
+    <string name="val_missing">Falta %1$s</string>
+    <string name="val_wrong_size">RivalsofAether.exe mide %1$d bytes y la build probada %2$d. Puede funcionar, pero no está probada.</string>
+    <string name="val_wrong_exe">El ejecutable no es la build 18481652 (2.1.9.1). El port fija direcciones para esa versión: casi seguro fallará.</string>
+    <string name="val_wrong_data">data.win no es el de la build probada; los mods pueden cambiar tamaño y aun así funcionar.</string>
+    <string name="val_ok">Juego verificado: Rivals of Aether 2.1.9.1 (build 18481652)</string>
+    <string name="val_read_error">No se pudo leer: %1$s</string>
+
+    <!-- Partida -->
+    <string name="no_engine_title">Falta el motor</string>
+    <string name="no_engine_body">Este APK se compiló sin el juego dentro.\n\nCompila con:\n  bash tools/android_run/build.sh --datos "%1$s"\n\nEl motor deriva de tu copia de Steam y no se puede compartir.</string>
+    <string name="quick_settings">Ajustes rápidos</string>
+    <string name="exit_launcher">Salir al Launcher</string>
+    <string name="no_engine_short">el APK no trae el motor</string>
+
+    <!-- Editor de controles -->
+    <string name="lee_add">Añadir control</string>
+    <string name="lee_pick">Toca un control para elegirlo</string>
+    <string name="lee_selected">Control: %1$s\nArrastra; dos dedos = tamaño</string>
+
+    <!-- Idioma -->
+    <string name="tab_language">Idioma</string>
+    <string name="lang_system">Como el sistema (predeterminado)</string>
+    <string name="lang_note">El idioma cambia al momento. «Como el sistema» usa el idioma del teléfono (castellano si no está traducido).</string>
+    <string name="pause">Pausa</string>
+    <string name="resume">Seguir</string>
+    <string name="close">Cerrar</string>
+    <string name="save">Guardar</string>
+    <string name="drawer_hint">Arrastra cada control a su sitio. Dos dedos sobre un control cambian su tamaño.</string>
+    <string name="visible">visible</string>
+    <string name="quick_touch">Controles táctiles: </string>
+    <string name="quick_fps">Contador de fps: </string>
+    <string name="quick_fx">Efectos reducidos: </string>
+    <string name="quick_edit">Editar posición de controles</string>
+    <string name="yes">sí</string>
+    <string name="no">no</string>
+    <string name="stats_line">PASOS %1$d  DIBUJOS %2$d  RAM %3$d MiB</string>
 </resources>
