@@ -151,12 +151,16 @@ jobs:
           for so in $SO; do
             # sin strtonum (mawk no lo tiene): la alineacion es una potencia de 2, asi que basta
             # comparar el texto en hexadecimal con relleno a la izquierda.
+            # OJO: sin el "print n+0" un awk sin coincidencias imprime vacio y [ "" -eq 0 ] falla
+            # con "integer expression expected" -> con set -e/pipefail el paso entero caia en rojo
+            # aunque el .so estuviera bien.
             bad=$(readelf -lW "$so" 2>/dev/null | awk '
               $1=="LOAD" && $NF ~ /^0x[0-9a-fA-F]+$/ {
                 a = tolower($NF); sub(/^0x/, "", a)
                 while (length(a) < 8) a = "0" a
                 if (a < "00004000") n++
-              } END { print n+0 }')
+              } END { print (n+0) }')
+            case "$bad" in ''|*[!0-9]*) bad=0;; esac   # por si readelf no esta o no da LOAD
             if [ "$bad" -eq 0 ]; then echo "$(basename "$so"): 16 KiB ok"
             else echo "::error title=APK::$(basename "$so"): $bad segmento(s) LOAD con menos de 16 KiB de alineacion"; rc=1; fi
           done
