@@ -38,6 +38,13 @@ Si prefieres no usar `gh`, también vale la web:
 
 El workflow coge el último Release que tenga un `.zip` y lo borra al acabar. Da igual el nombre del tag.
 
+> **El workflow tiene que estar en la rama por defecto.** GitHub solo enseña en *Actions* (y deja lanzar a
+> mano) los workflows que existen en la rama marcada como principal del repositorio. Si el port vive en otra
+> rama, el botón *Run workflow* no aparece: hay que llevar `.github/workflows/apk-real.yml` a `main`
+> (con el resto del proyecto, porque el workflow compila ese código), o cambiar la rama por defecto.
+> Mientras tanto, `bash tools/android_run/build.sh --datos "<carpeta del juego>"` en tu PC hace lo mismo
+> que el workflow.
+
 ## 3. Qué comprueba (y qué te dice si algo no encaja)
 
 | Paso | Qué hace |
