@@ -369,7 +369,18 @@ def game_files():
     if "AssetsInstaller.install(" not in open(os.path.join(java, "AetherLauncherActivity.java"),
                                               encoding="utf-8").read():
         sys.exit("game_files: nadie instala los assets en la carpeta del juego")
-    print(f"game_files: ok (obligatorios {req}, audio {len(audio)}, motor y workflow de acuerdo)")
+    # las texturas tienen que empaquetarse: 98 .rvt sueltos son ~274 MiB y no caben en un APK razonable
+    bs = open(os.path.join(RUN, "build.sh"), encoding="utf-8").read()
+    if "texpack.py" not in bs:
+        sys.exit("game_files: build.sh deja las paginas .rvt sueltas (~274 MiB en el APK)")
+    if "texpack.py" not in wf:
+        sys.exit("game_files: el workflow no empaqueta tex/ (el APK pesaria ~250 MiB de mas)")
+    # y el motor tiene que leer el paquete, no solo los .rvt
+    gfx = open(os.path.join(RUN, "cpp", "gfx_gles.c"), encoding="utf-8").read()
+    if "paginas.rvz" not in gfx:
+        sys.exit("game_files: gfx_gles.c no lee tex/paginas.rvz")
+    print(f"game_files: ok (obligatorios {req}, audio {len(audio)}, tex/ en un paquete, "
+          f"motor y workflow de acuerdo)")
 
 def main():
     check_mocks()

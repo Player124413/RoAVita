@@ -58,7 +58,12 @@ if [ -n "$DATA" ]; then
     # datos: igual que la Vita (mismas herramientas, mismos formatos .rvt/.rvz y shdr/*.txt)
     mkdir -p "$W/data" "$W/tex" "$W/shdr"
     [ -f "$W/data/data.win" ] || python3 "$REPO/tools/vita_run/datacut.py" "$DATA/data.win" "$W/data"
-    [ -n "$(ls -A "$W/tex" 2>/dev/null)" ] || python3 "$REPO/tools/vita_run/texconv.py" "$DATA/data.win" "$W/tex" ${RVZ:+--rvz}
+    [ -n "$(ls -A "$W/tex" 2>/dev/null)" ] || python3 "$REPO/tools/vita_run/texconv.py" "$DATA/data.win" "$W/tex"
+    # las 98 paginas sueltas son ~274 MiB: en un solo paquete LZ4 son ~16 (el mismo formato que la Vita)
+    if [ ! -f "$W/tex/paginas.rvz" ] && [ -n "$(ls "$W"/tex/*.rvt 2>/dev/null)" ]; then
+        python3 "$REPO/tools/vita_run/texpack.py" "$W/tex" "$W/tex/paginas.rvz" 2>/dev/null \
+            && rm -f "$W"/tex/*.rvt || echo "   (sin liblz4: se dejan las paginas .rvt sueltas)"
+    fi
     [ -n "$(ls -A "$W/shdr" 2>/dev/null)" ] || python3 "$REPO/tools/vita_run/shdrconv.py" "$DATA/data.win" "$W/shdr"
     # lo que el juego lee del disco junto al exe: solo lo que no es el exe ni data.win
     (cd "$DATA" && ls -1 | grep -viE '^(rivalsofaether\.exe|data\.win)$' | while read -r f; do

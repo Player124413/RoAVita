@@ -162,6 +162,9 @@ jobs:
           mkdir -p "$W/data" "$W/tex" "$W/shdr"
           python3 tools/vita_run/datacut.py "$D/data.win" "$W/data"
           python3 tools/vita_run/texconv.py "$D/data.win" "$W/tex"
+          # 98 paginas sueltas son ~274 MiB; empaquetadas en LZ4 (paginas.rvz) ~16, que es lo que el motor lee
+          python3 tools/vita_run/texpack.py "$W/tex" "$W/tex/paginas.rvz" \
+            && rm -f "$W"/tex/*.rvt || echo "::warning title=Texturas::sin liblz4; el APK pesara mas"
           python3 tools/vita_run/shdrconv.py "$D/data.win" "$W/shdr"
           (cd "$D" && ls -1 | grep -viE '^(rivalsofaether\.exe|data\.win)$' | while read -r f; do
              [ -e "$W/data/$f" ] || cp -r "$f" "$W/data/"; done)

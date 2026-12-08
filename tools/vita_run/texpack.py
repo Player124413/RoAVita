@@ -9,7 +9,11 @@ import os
 import struct
 import sys
 
-L = ctypes.CDLL("liblz4.so.1")
+try:
+    L = ctypes.CDLL("liblz4.so.1")
+except OSError:
+    sys.exit("falta liblz4 (en Debian/Ubuntu: apt install liblz4-1; el workflow ya la trae).\n"
+             "Sin paquete, deja las paginas .rvt sueltas: funcionan igual, pero el APK pesa ~250 MiB mas")
 
 
 def main():
