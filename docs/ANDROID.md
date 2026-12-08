@@ -51,9 +51,9 @@ propia (**Aether Launcher**) para validar el juego, gestionar mods y disenar los
   | Audio | `audiogroup1.dat`, `audiogroup_default.dat`, `audiogroup2..4.dat` | arranca, pero sin musica y sin muchos efectos |
   | Graficos | `tex/paginas.rvz` (o `.rvt`) y `shdr/*.txt` | arranca, pero con shader basico y sin efectos |
 
-  La pagina Juego ensena que hay y que falta, con tamano total. `tex/` y `shdr/` **viajan dentro del APK**
-  (assets, generados por texconv/shdrconv) y `AssetsInstaller` los copia a la carpeta del juego la primera
-  vez, asi que el ZIP del juego puede traer solo exe + data.win + audiogroups.
+  La pagina Juego ensena que hay y que falta, con tamano total. `tex/` y `shdr/` los genera la pestana
+  **Preparar** a partir de `data.win` (ver «Datos»), asi que el ZIP del juego puede traer solo
+  exe + data.win + audiogroups.
   **Importar**: Android 11+ no deja que una app lea `Android/data` de otra, asi que el Launcher pide el
   permiso «Acceso a todos los archivos» (el dueno del telefono lo concede en Ajustes) y la copia la hace el
   motor (`importFromStorageNative`), que si es dueno de su carpeta. Copia exe, data.win, audiogroups, las
@@ -121,12 +121,21 @@ SurfaceView ──setSurface──► main_jni.c ──ANativeWindow_fromSurface
   OpenSL ES (3 buffers de 384 tramas, ~8 ms). Sin OpenAL real: si falta algo, suena el silencio y el juego
   sigue, en vez de pararse.
 
-## Datos: lo mismo que la Vita
+## Datos: los prepara el Launcher en el telefono
 
-Android reaprovecha `datacut.py`, `texconv.py` y `shdrconv.py` de `tools/vita_run/`: `data.win` recortado y
-con las paginas ligeras de un bit, texturas `.rvt`/`.rvz` y shaders `shdr/<fnv>.txt`. La diferencia es
-donde viven: en el telefono, en la carpeta privada de la app (`Android/data/com.roa.android/files`), no
-dentro del APK.
+El APK es **solo motor + Launcher**: no lleva nada del juego y se compila una vez. Lo que el motor necesita
+de `data.win` lo saca el propio Launcher al importar el juego (pestana **Preparar**), sin PC ni recompilar:
+
+| Salida | De donde sale | Tamanio |
+|---|---|---|
+| `tex/paginas.rvz` | paginas PNG de `data.win` -> 8 bits con paleta + LZ4 | ~16 MiB |
+| `shdr/<huella>.txt` | GLSL ES y uniformes RDEF de `data.win` | ~1 MiB |
+
+`data.win` **no se recorta**: `datacut.py` era para la memoria de la Vita y en Android el motor lee el
+original entero desde la carpeta del juego. `TexturePrep.java` es el equivalente en Java de
+`texconv.py`/`texpack.py`/`shdrconv.py`; el `.rvt`/`.rvz` y el `.txt` son byte a byte el mismo formato que
+lee `gfx_gles.c`, y el LZ4 propio esta probado contra su decodificador. Si faltan `tex/` o `shdr/`, el boton
+Jugar manda a **Preparar**: sin ellos el motor arranca con shader basico y sin efectos.
 
 ## Compilar el APK de verdad en GitHub (con tu juego)
 
