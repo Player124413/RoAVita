@@ -228,6 +228,24 @@ de ccache y del `.cxx`, solo se enlaza y se empaqueta); si tocas solo la capa de
 sale de la cache porque se compila en una ola anterior). La traduccion del exe ya no se repite mientras el
 `RivalsofAether.exe` sea el mismo (se compara su sha1, no la fecha).
 
+### Si el juego se queda en negro o se cierra
+
+El motor escribe todo lo que hace en `save/run.txt` y en logcat (`RivalsAndroid`). Desde la app:
+
+- **pestana Jugar -> "Copiar log"**: copia al portapapeles el estado, `run.txt` y logcat filtrado.
+- si el motor muere nada mas arrancar, sale un dialogo con el motivo (`TRAP`, instruccion x86 sin
+  traducir, sin memoria para la imagen, EGL...) y botones **Copiar** / **Enviar**.
+- si se cae el codigo Java, `AetherApp` deja `save/crash.txt` y al abrir la app se ofrece copiarlo.
+
+Ese texto es lo que hace falta para diagnosticar: mandalo entero.
+
+### Actualizar sin desinstalar
+
+`versionCode` crece solo (minutos desde 2025) y el CI le pasa el numero de ejecucion, asi que un APK
+nuevo se instala **encima** del anterior conservando partidas, datos importados y ajustes. Android solo
+lo rechaza si cambia la firma: con `-PstoreFile=turelease.jks -PstorePassword=... -PkeyAlias=...
+-PkeyPassword=...` se firma siempre con la misma clave y se puede actualizar desde cualquier maquina.
+
 ## Probar sin telefono
 
 ```bash
