@@ -286,6 +286,15 @@ def locales():
                          + str(es[k]) + " / " + str(d[k]))
         if d["app_name"] != es["app_name"]:
             sys.exit(f"idiomas: {lang} cambia app_name (el nombre del icono es uno)")
+    # un % suelto (sin %%) en una cadena con argumentos revienta getString en el telefono:
+    # java.util.UnknownFormatConversionException. Solo cuentan %1$d / %1$s / %% y %n.
+    for d in (es, en, ru):
+        for k, v in d.items():
+            if "%" not in v:
+                continue
+            limpio = re.sub(r"%\d+\$[a-z]|%%|%n", "", v)
+            if "%" in limpio:
+                sys.exit(f"idiomas: {k} tiene un % que Java no entiende: {v}")
     if len(es) < 40:
         sys.exit(f"idiomas: solo {len(es)} cadenas en values/, parece que se perdieron")
     for k in ("lang_system", "tab_language", "no_engine_title", "val_ok"):

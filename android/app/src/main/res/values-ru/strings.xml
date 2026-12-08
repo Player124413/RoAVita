@@ -48,7 +48,7 @@
     <!-- Управление -->
     <string name="touch_controls">Сенсорное управление</string>
     <string name="hide_on_pad">Скрывать при подключении геймпада</string>
-    <string name="touch_opacity">Прозрачность управления: %1$d %</string>
+    <string name="touch_opacity">Прозрачность управления: %1$d %%</string>
     <string name="edit_layout">Настроить расположение кнопок</string>
     <string name="pads_connected">Подключённые геймпады:\n</string>
     <string name="no_pads">  (нет: используется сенсорное управление)</string>

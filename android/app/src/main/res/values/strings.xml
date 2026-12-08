@@ -48,7 +48,7 @@
     <!-- Controles -->
     <string name="touch_controls">Controles táctiles</string>
     <string name="hide_on_pad">Ocultarlos al conectar un mando</string>
-    <string name="touch_opacity">Opacidad de los controles: %1$d %</string>
+    <string name="touch_opacity">Opacidad de los controles: %1$d %%</string>
     <string name="edit_layout">Editar la posición de los controles</string>
     <string name="pads_connected">Mandos conectados:\n</string>
     <string name="no_pads">  (ninguno: se usan los controles táctiles)</string>

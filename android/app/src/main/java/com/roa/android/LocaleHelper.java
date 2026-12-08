@@ -42,14 +42,9 @@ public final class LocaleHelper {
         cfg.setLocale(l);
         if (Build.VERSION.SDK_INT >= 24) {
             cfg.setLocales(new LocaleList(l));
-            if (Build.VERSION.SDK_INT >= 17) cfg.setLayoutDirection(l);
+            cfg.setLayoutDirection(l);
         }
         return base.createConfigurationContext(cfg);
-    }
-
-    /** true si la app esta pintando en ruso (para etiquetas que no son cadenas de recursos). */
-    public static boolean isRu(Context c) {
-        return "ru".equals(c.getResources().getConfiguration().getLocales().get(0).getLanguage());
     }
 
     /** Nombre del idioma para el desplegable, en su propio idioma. */

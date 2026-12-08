@@ -48,7 +48,7 @@
     <!-- Controls -->
     <string name="touch_controls">Touch controls</string>
     <string name="hide_on_pad">Hide them when a gamepad is connected</string>
-    <string name="touch_opacity">Controls opacity: %1$d %</string>
+    <string name="touch_opacity">Controls opacity: %1$d %%</string>
     <string name="edit_layout">Edit the control positions</string>
     <string name="pads_connected">Connected gamepads:\n</string>
     <string name="no_pads">  (none: touch controls are used)</string>

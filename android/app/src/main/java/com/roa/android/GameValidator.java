@@ -90,7 +90,7 @@ public final class GameValidator {
             while ((n = in.read(b)) > 0) md.update(b, 0, n);
         }
         StringBuilder sb = new StringBuilder();
-        for (byte x : md.digest()) sb.append(String.format("%02x", x));
+        for (byte x : md.digest()) sb.append(String.format(java.util.Locale.ROOT, "%02x", x));
         return sb.toString();
     }
 }
