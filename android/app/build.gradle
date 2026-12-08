@@ -11,10 +11,11 @@ android {
         targetSdk 34
         // versionCode tiene que SUBIR en cada APK o Android se niega a instalarlo encima
         // ("app not installed"): de ahi venia el tener que desinstalar antes de actualizar.
-        // Por defecto = minutos desde 2025-01-01 (sale ~630000 hoy y crece solo; cabe en un int).
+        // Por defecto = minutos desde 2025-01-01 (~1.1 millones hoy; crece solo y cabe en un int).
         // Se puede fijar a mano con -PversionCode=N.
-        versionCode (project.findProperty('versionCode')
-                ?: ((System.currentTimeMillis() / 60000L) - 28857600L).toInteger()).toInteger()
+        versionCode (project.hasProperty('versionCode')
+                ? project.property('versionCode').toInteger()
+                : ((System.currentTimeMillis() / 60000L) - 28857600L).toInteger())
         versionName (project.findProperty('versionName') ?: "0.1").toString()
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         externalNativeBuild {
@@ -58,12 +59,17 @@ android {
     // puede actualizar desde cualquier maquina sin borrar nada:
     //   keystore release.jks + -PstoreFile=... -PstorePassword=... -PkeyAlias=... -PkeyPassword=...
     def ks = project.findProperty('storeFile')
-    if (ks != null) {
+    def ksAlias = project.findProperty('keyAlias')
+    // sin alias o sin contrasena la firma falla a mitad de la compilacion: mejor no activarla
+    boolean useKs = ks != null && ksAlias != null
+            && project.findProperty('storePassword') != null
+            && project.findProperty('keyPassword') != null
+    if (useKs) {
         signingConfigs {
             estable {
                 storeFile file(ks)
                 storePassword project.findProperty('storePassword')
-                keyAlias project.findProperty('keyAlias')
+                keyAlias ksAlias
                 keyPassword project.findProperty('keyPassword')
             }
         }
@@ -71,11 +77,11 @@ android {
     buildTypes {
         debug {
             ndk { debugSymbolLevel 'none' }
-            if (ks != null) signingConfig signingConfigs.estable
+            if (useKs) signingConfig signingConfigs.estable
         }
         release {
             minifyEnabled false
-            if (ks != null) signingConfig signingConfigs.estable
+            if (useKs) signingConfig signingConfigs.estable
         }
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
