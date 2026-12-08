@@ -65,28 +65,19 @@ jobs:
           fi
           ls "$SDK/ndk/" || echo "::warning::el NDK no aparece en $SDK/ndk"
 
-      # Sin esto cada run baja el distributivo de Gradle (~130 MB): con red lenta el paso se queda
-      # colgado y el runner lo mata (exit 9), que parece un fallo del proyecto y no lo es.
-      - name: Cache de Gradle
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.gradle/wrapper
-            ~/.gradle/caches
-            /tmp/gradle-dist
-            /tmp/gradle-8.9.zip
-          key: gradle-${{ runner.os }}-8.9-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
-          restore-keys: |
-            gradle-${{ runner.os }}-8.9-
-
+      # gradle/actions/setup-gradle instala Gradle (del cache si puede) y configura la cache de
+      # dependencias. Antes se bajaba con curl desde services.gradle.org y el paso se quedaba colgado
+      # hasta que el runner lo mataba (exit 9).
       - name: Gradle
-        working-directory: android
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-read-only: false
+
+      - name: Comprobar Gradle
         run: |
-          if ! bash ../tools/android_run/env_gradle.sh 2>&1 | tee /tmp/g.log; then
-            # el log no siempre se puede ver: la causa va a la anotacion del run
-            echo "::error title=Gradle fallo::$(tail -3 /tmp/g.log | tr '\n' ' ')"
-            exit 1
-          fi
+          gradle --version | head -6
+          echo "### Gradle $(gradle --version | sed -n 's/^Gradle //p')" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Ensayos nativos (rapidos, sin NDK real)
         run: |
@@ -194,16 +185,11 @@ jobs:
       # camino, se ve aqui y no al intentarlo con la copia de Steam.
       - name: work/ de mentira
         run: python3 tools/android_run/fake_work.py work
+      # setup-gradle deja 'gradle' en el PATH y el lanzador gradlew lo usa (no hay wrapper .jar).
       - name: Gradle
-        working-directory: android
-        run: |
-          echo "java: $(java -version 2>&1 | head -1)"
-          echo "gradle del PATH: $(command -v gradle || echo ninguno)"
-          if ! bash ../tools/android_run/env_gradle.sh 2>&1 | tee /tmp/g.log; then
-            echo "::error title=Gradle fallo::$(tail -3 /tmp/g.log | tr '\n' ' ')"
-            exit 1
-          fi
-          chmod +x gradlew
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Compilar con motor (sin APK final)
         working-directory: android
