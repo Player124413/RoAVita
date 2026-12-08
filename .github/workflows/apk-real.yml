@@ -93,6 +93,9 @@ jobs:
           fi
           echo "ANDROID_NDK_HOME=$SDK/ndk/27.0.12077973" >> "$GITHUB_ENV"
           python3 -m pip install --quiet numpy pillow
+          # ccache: sin el, cada run recompila los ~1200 .c del juego (~30 min por ABI)
+          sudo apt-get install -y -qq ccache > /dev/null 2>&1 || sudo apt-get update -qq && sudo apt-get install -y -qq ccache > /dev/null 2>&1
+          ccache --version | head -1
 
       - name: Descomprimir el juego
         run: |
@@ -201,16 +204,34 @@ jobs:
           python3 tools/android_run/over_list.py "$PWD/tools" "$PWD/tools/android_run/cpp" "$W"
           echo "### Motor traducido: $(ls "$W"/*.c | wc -l) ficheros C" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Cache de compilacion (ccache)
+        uses: actions/cache@v4
+        with:
+          # la clave lleva el hash de las HERRAMIENTAS del port (si cambian, se recompila) y no el del
+          # juego: el codigo traducido depende del exe del usuario, que ccache reconoce por su contenido
+          path: ~/.ccache
+          key: ccache-${{ runner.os }}-${{ hashFiles('tools/android_run/cpp/**', 'tools/*.c', 'tools/*.h') }}
+          restore-keys: ccache-${{ runner.os }}-
+
       - name: Compilar el APK
         working-directory: android
+        env:
+          CCACHE_DIR: ~/.ccache
+          CCACHE_MAXSIZE: 4G
+          CCACHE_COMPRESS: '1'
+          # sin esto ccache cuenta la ruta absoluta como parte del hash
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_SLOPPINESS: 'include_file_mtime,time_macros,file_stat_matches'
         run: |
           echo "== compilando el APK (CMake: motor traducido + capa de Android), $(date +%T)"
+          ccache -z >/dev/null 2>&1 || true
           # --console=plain: sin barras de progreso que no se ven en el log; el progreso sale linea a linea
           if ! ./gradlew --no-daemon --console=plain --stacktrace assembleDebug \
-                 -PrivalsWork="$PWD/../work" 2>&1 | tee /tmp/b.log; then
+                 -PrivalsWork="$PWD/../work" -Pccache="$(command -v ccache)" 2>&1 | tee /tmp/b.log; then
             echo "::error title=Gradle assembleDebug::$(grep -E 'error:|FAILURE|What went wrong|Caused by' /tmp/b.log | head -4 | tr '\n' ' | ')"
             exit 1
           fi
+          echo "== ccache:"; ccache -s | sed 's/^/   /'
 
       - name: Comprobar el APK
         run: |

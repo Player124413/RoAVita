@@ -67,6 +67,9 @@ def work(job):
 
 def main():
     t0 = time.time()
+    if os.environ.get("CCACHE_DIR"):
+        sys.stderr.write("  (ccache activo: si no cambia el .c, gcc no vuelve a compilarlo)\n")
+        sys.stderr.flush()
     exe, dis, tsv, out = sys.argv[1:5]
     kinds = set((sys.argv[5] if len(sys.argv) > 5 else "gml,rt").split(","))
     nproc = int(sys.argv[6]) if len(sys.argv) > 6 else 8

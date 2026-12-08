@@ -24,6 +24,9 @@ endif()
 # siempre normalizada: build.gradle la pasa con new File(rootDir,"../work").absolutePath, que deja el ".."
 # dentro. over_list.py escribe rutas ya resueltas y set_source_files_properties compara el texto tal cual.
 get_filename_component(RIVALS_GAME_DIR "${RIVALS_GAME_DIR}" ABSOLUTE)
+# REALPATH: deja la ruta canonica (sin ".." ni enlaces). La ruta de los .c traducidos entra en los
+# objetos (ccache guarda -I y #line), asi que tiene que ser lo mas estable posible entre compilaciones.
+get_filename_component(RIVALS_GAME_DIR "${RIVALS_GAME_DIR}" REALPATH)
 set(GAME_SRC)
 # RIVALS_ENGINE_SRC: ficheros que definen f_XXXX de funciones del juego (las sustituyen). Solo con juego.
 # Sin juego entran RIVALS_ENGINE_STUBS (simbolos vacios) y RIVALS_RT_SRC queda vacio.
@@ -45,6 +48,9 @@ if (EXISTS "${RIVALS_GAME_DIR}/dispatch.c")
     message(STATUS "motor con el juego: ${RIVALS_GAME_DIR} (${GAME_C} trozos)")
 else()
     message(WARNING "sin ${RIVALS_GAME_DIR}/dispatch.c: el APK se compila SIN motor (solo Launcher)")
+endif()
+if(CMAKE_C_COMPILER_LAUNCHER)
+    message(STATUS "ccache: ${CMAKE_C_COMPILER_LAUNCHER} (solo se recompila lo que cambia)")
 endif()
 
 # --- funciones del motor sustituidas (equivale a tools/engine_over.sh con objcopy en la Vita) ---

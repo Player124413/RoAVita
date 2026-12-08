@@ -21,6 +21,16 @@ android {
                         new File(rootProject.projectDir, '../work').absolutePath
                 arguments "-DRIVALS_GAME_DIR=${gameDir}"
                 cFlags '-O2 -ffast-math -fno-strict-aliasing -w -D__ANDROID__'
+                // ccache: el codigo traducido son ~1200 ficheros de C que no cambian entre compilaciones.
+                // Con la cache, Gradle solo recompila lo que de verdad cambia (capa del port, opciones) y
+                // los 1200 ficheros del juego salen de la cache en segundos en vez de ~30 min por ABI.
+                // CRUCIAL la ruta ABSOLUTA de los .c: el codigo traducido vive en work/ (fuera del proyecto)
+                // y su ruta cambia entre runs (/home/runner/work/RoAVita/RoAVita/work): ccache guarda el
+                // -I y las rutas #line dentro de cada objeto, asi que con otra ruta no acierta.
+                if (project.hasProperty('ccache')) {
+                    def cc = project.property('ccache')
+                    arguments "-DCMAKE_C_COMPILER_LAUNCHER=${cc}"
+                }
             }
         }
     }
