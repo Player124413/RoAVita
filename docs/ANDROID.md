@@ -206,9 +206,27 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 El primer paso tarda: traduce el `.exe` entero (`tools/x86all.py`, como en la Vita) y compila ~1 GB de C
-para una o dos ABIs. `build.sh` se salta lo que ya esta hecho (`work/dispatch.c` mas nuevo que el `.exe`). Al terminar la
-traduccion comprueba las sustituciones del motor (`over_list.py`): 21 funciones de `rt_engine.c` y
-`port_opts.c` tienen que tener su original en el codigo traducido.
+para una o dos ABIs. Al terminar la traduccion comprueba las sustituciones del motor (`over_list.py`):
+21 funciones de `rt_engine.c` y `port_opts.c` tienen que tener su original en el codigo traducido.
+
+### Cuanto tarda, y por que
+
+Medido en el CI con el juego real: el paso de compilar eran **4692 s (1 h 18 min)**. El desglose y los
+arreglos (cada uno es una causa, no una suposicion):
+
+| Que pasaba | Coste | Arreglo |
+|---|---|---|
+| El codigo traducido se compilaba con `-O2` | 6.09 s por fichero de 1 MiB; 4 h de CPU | `-O1`: 3.78 s, objeto del mismo tamano (`CMakeLists.txt`) |
+| `-O2` en `cFlags` de Gradle se sumaba al `-O1` de CMake (gana el ultimo) | deshacia el arreglo | quitado de `build.gradle`: el nivel se decide solo en CMake |
+| `CCACHE_DIR: ~/.ccache` en Actions: `~` NO se expande | el cache nunca acertaba | ruta absoluta (`${{ github.workspace }}/.ccache`) |
+| La traduccion del exe se rehacia en cada run | ~8 min | cache de `work/` con clave = sha1 del exe |
+| `build.sh` no usaba ccache y mataba el demonio de Gradle | la compilacion local nunca aprovechaba nada | ccache + demonio vivo + compilar por capas |
+| Los objetos de CMake (`.cxx`) no se guardaban | ninja arrancaba de cero | `.cxx` al cache de Actions |
+
+Numeros: **primera** compilacion ~38 min (antes 78); **siguientes**, si no cambia nada, ~2-3 min (todo sale
+de ccache y del `.cxx`, solo se enlaza y se empaqueta); si tocas solo la capa del port, ~1 min (el juego
+sale de la cache porque se compila en una ola anterior). La traduccion del exe ya no se repite mientras el
+`RivalsofAether.exe` sea el mismo (se compara su sha1, no la fecha).
 
 ## Probar sin telefono
 
