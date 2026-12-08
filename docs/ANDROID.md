@@ -42,8 +42,18 @@ propia (**Aether Launcher**) para validar el juego, gestionar mods y disenar los
 
 ## Que hace el Launcher
 
-- **Juego** — `GameValidator` comprueba que estan `RivalsofAether.exe`, `data.win` y los `audiogroup*.dat`,
-  y compara tamano y SHA-256 con la build probada (avisa, pero deja intentarlo, con otra).
+- **Juego** — `GameValidator` compara tamano y SHA-256 de `RivalsofAether.exe` y `data.win` con la build
+  probada (avisa, pero deja intentarlo, con otra), y `GameFiles` hace el **inventario completo**:
+
+  | Grupo | Ficheros | Sin ellos |
+  |---|---|---|
+  | Obligatorios | `RivalsofAether.exe`, `data.win` | no arranca (el workflow tambien los exige) |
+  | Audio | `audiogroup1.dat`, `audiogroup_default.dat`, `audiogroup2..4.dat` | arranca, pero sin musica y sin muchos efectos |
+  | Graficos | `tex/paginas.rvz` (o `.rvt`) y `shdr/*.txt` | arranca, pero con shader basico y sin efectos |
+
+  La pagina Juego ensena que hay y que falta, con tamano total. `tex/` y `shdr/` **viajan dentro del APK**
+  (assets, generados por texconv/shdrconv) y `AssetsInstaller` los copia a la carpeta del juego la primera
+  vez, asi que el ZIP del juego puede traer solo exe + data.win + audiogroups.
   **Importar**: Android 11+ no deja que una app lea `Android/data` de otra, asi que el Launcher pide el
   permiso «Acceso a todos los archivos» (el dueno del telefono lo concede en Ajustes) y la copia la hace el
   motor (`importFromStorageNative`), que si es dueno de su carpeta. Copia exe, data.win, audiogroups, las
