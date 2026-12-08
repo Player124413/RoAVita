@@ -17,10 +17,10 @@
 name: APK real con tu juego
 
 on:
-  # OJO: GitHub NO registra un workflow que solo tiene workflow_dispatch (comprobado con dos ficheros
-  # de prueba: el de push aparece en la lista y el de solo dispatch no, y al lanzarlo da 404). Por eso
-  # esta el push: es lo que hace que Actions conozca el workflow. Se filtra con un path que no existe,
-  # asi que ningun push lo dispara de verdad (tarda 1-2 h y necesita tu ZIP).
+  # OJO: GitHub NO registra un workflow que solo tiene workflow_dispatch (probado con dos ficheros:
+  # el de push aparece en la lista y el de solo dispatch no; lanzarlo a mano da 404). Por eso hay un
+  # push que filtra por '.github/inputs/juego.zip'. Esa ruta esta en .gitignore (el ZIP del juego no
+  # se commitea nunca), pero si algun dia aparece, el push lanza la compilacion de verdad.
   push:
     paths: ['.github/inputs/juego.zip']
   workflow_dispatch:
