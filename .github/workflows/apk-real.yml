@@ -18,6 +18,11 @@ name: APK real con tu juego
 
 on:
   workflow_dispatch:
+  # GitHub solo registra un workflow cuando se dispara por un evento de la rama (un push). Con solo
+  # workflow_dispatch el archivo se queda invisible (HTTP 404 al lanzarlo a mano). Esta regla NO se
+  # cumple nunca (no existe esta rama), pero hace que Actions lo registre.
+  push:
+    branches: [workflow-registro-no-existe]
 
 env:
   GRADLE_OPTS: '-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g'
