@@ -18,6 +18,7 @@ import os
 import re
 import shutil
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -34,7 +35,21 @@ def descargar(url, destino, profundidad=0):
     if profundidad > 5:
         sys.exit("error: demasiadas redirecciones")
     peticion = urllib.request.Request(url, headers=CABECERAS)
-    with urllib.request.urlopen(peticion, timeout=120) as r:
+    try:
+        respuesta = urllib.request.urlopen(peticion, timeout=120)
+    except urllib.error.HTTPError as e:
+        # 404/403 lo mas tipico: el enlace no existe o no es publico. Con instruccion, no un traceback.
+        pista = {
+            401: "el enlace pide iniciar sesion",
+            403: "el enlace no es publico (comparte con 'cualquiera que tenga el enlace')",
+            404: "el enlace no existe (o el fichero se borro)",
+        }.get(e.code, "revisa el enlace")
+        sys.exit(f"error: el servidor respondio HTTP {e.code}: {pista}")
+    except urllib.error.URLError as e:
+        sys.exit(f"error: no se pudo conectar con {urllib.parse.urlsplit(url).netloc}: {e.reason}")
+    except TimeoutError:
+        sys.exit(f"error: el servidor no respondio en 120 s ({urllib.parse.urlsplit(url).netloc})")
+    with respuesta as r:
         tipo = (r.headers.get("Content-Type") or "").lower()
         # Content-Disposition suele traer el nombre real (Dropbox, OneDrive...)
         cd = r.headers.get("Content-Disposition") or ""

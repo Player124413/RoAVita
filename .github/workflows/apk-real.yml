@@ -65,7 +65,11 @@ jobs:
           fi
           mkdir -p /tmp/zip
           # fetch_game.py entiende enlaces directos y paginas de comparticion (Drive, Dropbox, Yandex, OneDrive)
-          python3 tools/android_run/fetch_game.py "$URL" /tmp/zip/juego.zip
+          if ! python3 tools/android_run/fetch_game.py "$URL" /tmp/zip/juego.zip 2> /tmp/dl.err; then
+            cat /tmp/dl.err
+            echo "::error title=Descarga::$(grep -m1 'error:' /tmp/dl.err | cut -c1-200)"
+            exit 1
+          fi
           echo "RIVALS_ZIP=/tmp/zip/juego.zip" >> "$GITHUB_ENV"
 
       - name: JDK 17
