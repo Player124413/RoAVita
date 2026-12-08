@@ -276,6 +276,7 @@ jobs:
           # sin esto ccache cuenta la ruta absoluta como parte del hash
           CCACHE_BASEDIR: ${{ github.workspace }}
           CCACHE_SLOPPINESS: 'include_file_mtime,time_macros,file_stat_matches'
+          set -o pipefail
         run: |
           echo "== compilando el APK (CMake: motor traducido + capa de Android), $(date +%T)"
           ccache -z >/dev/null 2>&1 || true
