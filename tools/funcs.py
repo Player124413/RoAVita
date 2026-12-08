@@ -256,6 +256,9 @@ def delimit(ents, dis, out, pe, names):
         kind = "gml" if nm.startswith("gml_") else "eh" if eh else "rt"
         fo.write(f"{lo:x}\t{hi:x}\t{nm}\t{kind}\t{len(ins)}\t{r}\t{ub}\t{outj}\t{tables}\n")
         tot["fn"] += 1; tot["ins"] += len(ins); tot["reach"] += r; tot["unreach_b"] += ub; tot["out"] += outj
+        if tot["fn"] % 2000 == 0:   # es la pasada que recorre el .text entero: minutos de espera
+            sys.stderr.write(f"  funciones {tot['fn']}, {tot['ins'] // 1000}k instrucciones\n")
+            sys.stderr.flush()
         k = kind
         tot[k + "_n"] = tot.get(k + "_n", 0) + 1
         tot[k + "_b"] = tot.get(k + "_b", 0) + hi - lo

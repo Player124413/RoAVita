@@ -92,12 +92,14 @@ jobs:
       - name: Compilar el APK
         working-directory: android
         run: |
-          if ! ./gradlew --no-daemon --stacktrace assembleDebug > /tmp/b.log 2>&1; then
-            tail -40 /tmp/b.log
+          # sin -q y --console=plain: el progreso de Gradle (tareas que se van ejecutando) se ve en el log
+          t0=$(date +%s)
+          echo "== compilando el APK, $(date +%T)"
+          if ! ./gradlew --no-daemon --console=plain --stacktrace assembleDebug 2>&1 | tee /tmp/b.log; then
             echo "::error title=Gradle assembleDebug::$(grep -E 'error:|FAILURE|What went wrong|Caused by' /tmp/b.log | head -4 | tr '\n' ' | ')"
             exit 1
           fi
-          tail -3 /tmp/b.log
+          echo "== APK compilado en $(( $(date +%s) - t0 )) s"
 
       - name: Comprobar el APK
         run: |

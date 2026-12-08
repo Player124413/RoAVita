@@ -143,39 +143,74 @@ jobs:
       - name: Gradle
         run: bash tools/android_run/env_gradle.sh
 
-      - name: Traducir el motor y preparar los datos
+      # Cada etapa es un paso aparte: en la pagina del run se ve cual esta en curso, cuanto tardo y
+      # con que se quedo. Antes era un solo paso de 1-2 h sin nada que mirar.
+      - name: 1/5 Tabla de funciones (petable)
         run: |
           set -eu
-          # el mismo camino que 'build.sh --datos', paso a paso: petable -> objdump -> funcs -> ebp_in ->
-          # x86all (traduccion) -> dispatch. Los datos del juego (data.win, texturas, shaders) NO se
-          # hornean aqui: van en el ZIP y el Launcher los prepara en el telefono.
           W="$PWD/work"; D="$RIVALS_DATA"; mkdir -p "$W"
+          t0=$(date +%s)
           cp "$D/RivalsofAether.exe" "$W/roa.exe"
           python3 tools/petable.py "$W/roa.exe" "$W/gmltable.json"
-          echo "== desensamblando .text (~700 MB de texto), $(date +%T)"
-          objdump -d -M intel --no-show-raw-insn "$W/roa.exe" | grep -E "^ +[0-9a-f]+:" > "$W/zdis_all.txt"
+          echo "== tabla lista en $(( $(date +%s) - t0 )) s"
+
+      - name: 2/5 Desensamblar el ejecutable
+        run: |
+          set -eu
+          W="$PWD/work"
+          t0=$(date +%s)
+          # objdump tarda ~5 min y escribe ~700 MB: se ve el progreso por el tamano del fichero.
+          # pipefail para que un fallo de objdump no lo tape el | grep
+          ( set -o pipefail
+            objdump -d -M intel --no-show-raw-insn "$W/roa.exe" |
+              grep -E "^ +[0-9a-f]+:" > "$W/zdis_all.txt" ) &
+          PID=$!
+          while kill -0 "$PID" 2>/dev/null; do
+            echo "  desensamblando: $(du -h "$W/zdis_all.txt" 2>/dev/null | cut -f1) ($(( $(date +%s) - t0 )) s)"
+            sleep 30
+          done
+          if ! wait "$PID"; then echo "::error title=objdump::no se pudo desensamblar el exe"; exit 1; fi
+          echo "== disassembly: $(du -h "$W/zdis_all.txt" | cut -f1) en $(( $(date +%s) - t0 )) s"
+
+      - name: 3/5 Delimitar funciones
+        run: |
+          set -eu
+          W="$PWD/work"
+          t0=$(date +%s)
           python3 tools/funcs.py "$W/roa.exe" "$W/zdis_all.txt" "$W/gmltable.json" "$W/funciones.tsv"
+          echo "== funciones: $(wc -l < "$W/funciones.tsv") en $(( $(date +%s) - t0 )) s"
+
+      - name: 4/5 Traducir a C (la parte larga)
+        run: |
+          set -eu
+          W="$PWD/work"
+          t0=$(date +%s)
           python3 tools/ebp_in.py "$W/zdis_all.txt" "$W/funciones.tsv" "$W/ebp_in.txt"
-          echo "== traduciendo a C con $(nproc) procesos (~1-2 h), $(date +%T)"
+          echo "== convenio de registros listo, traduciendo con $(nproc) procesos"
+          # x86all imprime una linea cada 2000 funciones (con % y tiempo restante estimado)
           X86C_EBP_IN="$W/ebp_in.txt" X86C_CONT="$W/funciones.tsv.cont" \
             python3 tools/x86all.py "$W/roa.exe" "$W/zdis_all.txt" "$W/funciones.tsv" "$W" gml,rt "$(nproc)"
           python3 tools/dispatch.py "$W/roa.exe" "$W/funciones.tsv" "$W/externas.txt" "$W/dispatch.c"
-          # datacut NO: recortaba data.win para la memoria de la Vita. Android lee el data.win entero
-          # desde la carpeta del juego (y las texturas/shdr los prepara el propio Launcher al importar).
+          echo "== motor traducido: $(ls "$W"/*.c | wc -l) ficheros C en $(( $(date +%s) - t0 )) s"
+
+      - name: 5/5 Preparar las sustituciones del motor
+        run: |
+          set -eu
+          W="$PWD/work"
           mkdir -p "$W/tex" "$W/shdr"
           python3 tools/android_run/over_list.py "$PWD/tools" "$PWD/tools/android_run/cpp" "$W"
-          echo "motor: $(ls "$W"/*.c | wc -l) ficheros C, $(date +%T)"
-          echo "### Motor traducido: $(ls "$W"/*.c | wc -l) ficheros C, $(ls "$W/tex" | wc -l) texturas" >> "$GITHUB_STEP_SUMMARY"
+          echo "### Motor traducido: $(ls "$W"/*.c | wc -l) ficheros C" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compilar el APK
         working-directory: android
         run: |
-          if ! ./gradlew --no-daemon --stacktrace assembleDebug -PrivalsWork="$PWD/../work" > /tmp/b.log 2>&1; then
-            tail -60 /tmp/b.log
+          echo "== compilando el APK (CMake: motor traducido + capa de Android), $(date +%T)"
+          # --console=plain: sin barras de progreso que no se ven en el log; el progreso sale linea a linea
+          if ! ./gradlew --no-daemon --console=plain --stacktrace assembleDebug \
+                 -PrivalsWork="$PWD/../work" 2>&1 | tee /tmp/b.log; then
             echo "::error title=Gradle assembleDebug::$(grep -E 'error:|FAILURE|What went wrong|Caused by' /tmp/b.log | head -4 | tr '\n' ' | ')"
             exit 1
           fi
-          tail -3 /tmp/b.log
 
       - name: Comprobar el APK
         run: |

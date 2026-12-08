@@ -80,6 +80,7 @@ def main():
     lo, hi = text
     npg = ((hi - lo) >> PAGE) + 1
     pg, j = [], 0
+    sys.stderr.write(f"dispatch: {npg + 1} paginas\n")
     for p in range(npg + 1):
         a = lo + (p << PAGE)
         while j < len(ents) and ents[j] < a: j += 1

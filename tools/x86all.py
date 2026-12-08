@@ -8,7 +8,7 @@ SALIDA_DIR/protos.h) e imprime: funciones, instrucciones, lo que no se traduce (
 operandos) y errores. Solo traduce las instrucciones alcanzables desde la entrada; los datos que
 objdump decodifica dentro de la funcion salen como `;`.
 Todo lo que genera deriva del juego: solo en work/ o fuera del repositorio."""
-import collections, os, re, sys
+import collections, os, re, sys, time
 from multiprocessing import Pool
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +66,7 @@ def work(job):
 
 
 def main():
+    t0 = time.time()
     exe, dis, tsv, out = sys.argv[1:5]
     kinds = set((sys.argv[5] if len(sys.argv) > 5 else "gml,rt").split(","))
     nproc = int(sys.argv[6]) if len(sys.argv) > 6 else 8
@@ -117,7 +118,16 @@ def main():
                 fo.close(); shard += 1; size = 0
                 fo = open(os.path.join(out, f"t{shard:05d}.c"), "w"); fo.write(HDR)
             fo.write("\n/*FN*/\n" + src + "\n"); size += len(src)
-            if nf % 20000 == 0: sys.stderr.write(f"  {nf} funciones, {ni} instrucciones\n")
+            # progreso legible y frecuente: en GitHub el log del paso solo se ve al terminar, asi que
+            # conviene que haya una linea cada pocos segundos (con % y tiempo transcurrido)
+            if nf % 2000 == 0:
+                el = time.time() - t0
+                pct = 100.0 * nf / max(1, len(want))
+                eta = (el / max(1e-9, nf)) * max(0, len(want) - nf)
+                sys.stdout.write(f"[{time.strftime('%H:%M:%S')}] traducidas {nf}/{len(want)} funciones "
+                                 f"({pct:.1f} %), {ni} instrucciones, {el / 60:.1f} min, "
+                                 f"quedan ~{eta / 60:.0f} min\n")
+                sys.stdout.flush()
     fo.close()
     if nf != len(want): sys.exit(f"error: se han traducido {nf} funciones de {len(want)}")  # un StopIteration en work() corta el lote sin avisar
     with open(os.path.join(out, "protos.h"), "w") as fh:
