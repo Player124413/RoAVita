@@ -198,8 +198,14 @@ def workflow(out):
         if "apk-real" not in d2.get("jobs", {}):
             sys.exit("apk-real.yml: falta el trabajo apk-real")
         trig = d2.get("on") if "on" in d2 else d2.get(True)
-        if not isinstance(trig, dict) or "push" in trig:
-            sys.exit("apk-real.yml: no debe dispararse en push (solo workflow_dispatch): tarda horas")
+        if not isinstance(trig, dict):
+            sys.exit("apk-real.yml: falta el bloque 'on'")
+        # puede tener push, pero solo filtrado por el ZIP del juego (que no se commitea): si no, cada
+        # push lanzaria una compilacion de 1-2 h. Y tiene que poder lanzarse a mano.
+        if "push" in trig:
+            ps = trig["push"]   # "push:" sin valor llega como None: eso es un push SIN filtro
+            if not isinstance(ps, dict) or "paths" not in ps:
+                sys.exit("apk-real.yml: el push tiene que filtrar por paths (el ZIP), no dispararse en cada push")
         if "workflow_dispatch" not in trig:
             sys.exit("apk-real.yml: falta workflow_dispatch")
         pasos = [x.get("name", "") for x in d2["jobs"]["apk-real"]["steps"]]
