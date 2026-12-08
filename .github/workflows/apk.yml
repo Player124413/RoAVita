@@ -115,6 +115,15 @@ jobs:
       - name: Comprobar el APK
         id: chk
         run: |
+          # set -e: cualquier fallo tonto (sin APK, unzip de un fichero vacio) dejaba el paso en rojo
+          # sin decir por que. Aqui el motivo se ve.
+          if ! ls android/app/build/outputs/apk/debug/*.apk >/dev/null 2>&1; then
+            echo "no hay APK; salida de build:" > /tmp/apk.info
+            find android/app/build/outputs -type f 2>/dev/null | head -10 >> /tmp/apk.info
+            echo "::error title=APK::Gradle no dejo ningun APK en outputs/apk/debug"
+            exit 1
+          fi
+          ls -la android/app/build/outputs/apk/debug/ > /tmp/apk.info
           APK=$(ls -t android/app/build/outputs/apk/debug/*.apk | head -1)
           echo "APK: $APK ($(du -h "$APK" | cut -f1))"
           echo "### APK: $(basename "$APK") $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
