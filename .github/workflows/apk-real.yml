@@ -118,6 +118,17 @@ jobs:
           DIR=$(dirname "$EXEF")
           echo "juego en: $DIR"; ls -la "$DIR" | head -20
           echo "RIVALS_DATA=$DIR" >> "$GITHUB_ENV"
+          # sha1 del exe: identifica la traduccion a C. Si no cambia, no hay que volver a traducir
+          echo "EXE_SHA=$(sha1sum "$EXEF" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      # La traduccion (2/5..4/5, ~8 min) depende SOLO del exe y de los scripts de traduccion. Se guarda
+      # y se reutiliza mientras no cambien: entonces los pasos 2/5..4/5 se saltan y se va directo a compilar.
+      - name: Cache de la traduccion (work/)
+        id: workcache
+        uses: actions/cache@v4
+        with:
+          path: work
+          key: work-${{ env.EXE_SHA }}-${{ hashFiles('tools/x86c.py', 'tools/x86all.py', 'tools/dispatch.py', 'tools/funcs.py', 'tools/ebp_in.py', 'tools/petable.py', 'tools/android_run/over_list.py') }}
 
       - name: Comprobar la copia (version y ficheros)
         run: |
@@ -155,6 +166,8 @@ jobs:
       # con que se quedo. Antes era un solo paso de 1-2 h sin nada que mirar.
       - name: 1/5 Tabla de funciones (petable)
         run: |
+          # con la cache de work/ ya esta traducido: no hay nada que hacer
+          if [ -s work/dispatch.c ]; then echo "1/5: work/ viene de la cache"; exit 0; fi
           set -eu
           W="$PWD/work"; D="$RIVALS_DATA"; mkdir -p "$W"
           t0=$(date +%s)
@@ -164,6 +177,8 @@ jobs:
 
       - name: 2/5 Desensamblar el ejecutable
         run: |
+          # con la cache de work/ ya esta traducido: no hay nada que hacer
+          if [ -s work/dispatch.c ]; then echo "2/5: work/ viene de la cache"; exit 0; fi
           set -eu
           W="$PWD/work"
           t0=$(date +%s)
@@ -182,6 +197,8 @@ jobs:
 
       - name: 3/5 Delimitar funciones
         run: |
+          # con la cache de work/ ya esta traducido: no hay nada que hacer
+          if [ -s work/dispatch.c ]; then echo "3/5: work/ viene de la cache"; exit 0; fi
           set -eu
           W="$PWD/work"
           t0=$(date +%s)
@@ -190,6 +207,8 @@ jobs:
 
       - name: 4/5 Traducir a C (la parte larga)
         run: |
+          # con la cache de work/ ya esta traducido: no hay nada que hacer
+          if [ -s work/dispatch.c ]; then echo "4/5: work/ viene de la cache"; exit 0; fi
           set -eu
           W="$PWD/work"
           t0=$(date +%s)
@@ -214,14 +233,35 @@ jobs:
         with:
           # la clave lleva el hash de las HERRAMIENTAS del port (si cambian, se recompila) y no el del
           # juego: el codigo traducido depende del exe del usuario, que ccache reconoce por su contenido
-          path: ~/.ccache
+          # .cxx son los objetos que genera CMake: si estan, ninja no relanza ni a ccache
+          path: |
+            ${{ github.workspace }}/.ccache
+            android/app/.cxx
           key: ccache-${{ runner.os }}-${{ hashFiles('tools/android_run/cpp/**', 'tools/*.c', 'tools/*.h') }}
           restore-keys: ccache-${{ runner.os }}-
+
+      # Olas: primero el port (sin motor), luego el motor. Si solo cambia el port, los ~1200 .c del
+      # juego siguen valiendo en ccache; si se compilasen mezclados, cambiar el port los invalidaria.
+      - name: Compilar la capa del port (sin motor)
+        working-directory: android
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_MAXSIZE: 4G
+          CCACHE_COMPRESS: '1'
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_SLOPPINESS: 'include_file_mtime,time_macros,file_stat_matches'
+        run: |
+          set -eu
+          t0=$(date +%s)
+          ./gradlew --no-daemon --console=plain assembleDebug \
+              -PrivalsWork="$PWD/../work/.sin-motor" -Pccache="$(command -v ccache)" \
+              2>&1 | tail -5
+          echo "== capa del port: $(( $(date +%s) - t0 )) s"
 
       - name: Compilar el APK
         working-directory: android
         env:
-          CCACHE_DIR: ~/.ccache
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
           CCACHE_MAXSIZE: 4G
           CCACHE_COMPRESS: '1'
           # sin esto ccache cuenta la ruta absoluta como parte del hash

@@ -410,6 +410,22 @@ def game_files():
     if "largeHeap" not in open(os.path.join(REPO, "android", "app", "src", "main",
                                             "AndroidManifest.xml"), encoding="utf-8").read():
         sys.exit("memoria: falta android:largeHeap en el manifest")
+    # --- velocidad: build.sh tiene que usar ccache y no reescribir el -O en Gradle ---
+    bs = open(os.path.join(RUN, "build.sh"), encoding="utf-8").read()
+    if "ccache" not in bs:
+        sys.exit("velocidad: build.sh (compilacion local) no usa ccache")
+    if "--no-daemon" in bs and "GRADLE_USE_DAEMON" not in bs:
+        sys.exit("velocidad: build.sh mata el demonio de Gradle en cada compilacion")
+    bg = open(os.path.join(REPO, "android", "app", "build.gradle"), encoding="utf-8").read()
+    import re as _re
+    code = _re.sub(r"//[^\n]*", "", bg)          # sin comentarios: ahi se habla de -O2 a proposito
+    if _re.search(r"cFlags[^\n]*-O", code):
+        sys.exit("velocidad: build.gradle vuelve a poner -O en cFlags; el nivel se decide en CMakeLists")
+    wf = open(os.path.join(REPO, ".github", "workflows", "apk-real.yml"), encoding="utf-8").read()
+    if "CCACHE_DIR: ~/" in wf:
+        sys.exit("velocidad: CCACHE_DIR con ~ no funciona en Actions (no se expande)")
+    if "work-${{ env.EXE_SHA }}" not in wf:
+        sys.exit("velocidad: falta la cache de work/ (se retraduce el exe en cada run)")
     print(f"game_files: ok (obligatorios {req}, audio {len(audio)}, tex/ en un paquete, "
           f"-O1 al juego y -O2 al port, conversion por fichero temporal)")
 

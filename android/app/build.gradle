@@ -20,7 +20,10 @@ android {
                 def gameDir = project.findProperty('rivalsWork') ?:
                         new File(rootProject.projectDir, '../work').absolutePath
                 arguments "-DRIVALS_GAME_DIR=${gameDir}"
-                cFlags '-O2 -ffast-math -fno-strict-aliasing -w -D__ANDROID__'
+                // SIN -O aqui: el nivel de optimizacion lo decide SOLO CMakeLists.txt (-O1 al codigo
+                // traducido, -O2 a la capa del port). Un -O2 aqui se suma al -O1 de alli y gcc se queda
+                // con el ultimo: si el orden cambia, la compilacion vuelve a durar 1 hora.
+                cFlags '-ffast-math -fno-strict-aliasing -w -D__ANDROID__'
                 // ccache: el codigo traducido son ~1200 ficheros de C que no cambian entre compilaciones.
                 // Con la cache, Gradle solo recompila lo que de verdad cambia (capa del port, opciones) y
                 // los 1200 ficheros del juego salen de la cache en segundos en vez de ~30 min por ABI.
