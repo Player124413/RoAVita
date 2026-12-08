@@ -58,6 +58,22 @@ propia (**Aether Launcher**) para validar el juego, gestionar mods y disenar los
   16:9 o estirar, filtro nearest/lineal, audio y volumen.
 - **Jugar** — lanza el motor. Con mando: `START` abre la pausa (seguir, ajustes rapidos, editar controles,
   salir). El mando y el tactil se pueden mezclar en caliente.
+- **Idioma** — castellano, ingles y ruso, sin reiniciar la app:
+
+  | Fichero | Idioma | Nota |
+  |---|---|---|
+  | `android/app/src/main/res/values/strings.xml` | castellano | idioma **base** del proyecto |
+  | `android/app/src/main/res/values-en/strings.xml` | ingles | mismas claves y mismos `%1$d` |
+  | `android/app/src/main/res/values-ru/strings.xml` | ruso | mismas claves y mismos `%1$d` |
+
+  `LocaleHelper` guarda la eleccion en `Prefs` (`language`: `es`/`en`/`ru`/vacío = sistema) y la aplica en
+  `attachBaseContext` de las tres pantallas (Launcher, editor de controles y partida), asi que el texto
+  cambia al momento. `res/xml/locales_config.xml` + `android:localeConfig` hacen que el selector de idioma
+  del propio Android (Ajustes > Apps > Aether Launcher > Idioma) ofrezca los mismos tres.
+
+  Reglas al anadir texto: **nada de literales en el Java**, todo en `R.string.*`; una cadena nueva va en los
+  tres ficheros; si lleva argumentos, los tres usan el mismo `%n$tipo` y un `%` literal se escribe `%%`
+  (`getString` lanza `UnknownFormatConversionException` si no). `run_tests.py` comprueba esto.
 
 ## Anatomia del motor en Android
 
