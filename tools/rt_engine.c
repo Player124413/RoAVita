@@ -484,6 +484,45 @@ FN(d75710) {
 FN(3122870) { uint32_t res = LD32(esp + 12); res_clear(esp, res); g_esp = esp + 4; return res; }  /* trace(): mensajes de consola */
 #endif
 
+/* ---- banco de pruebas (rt_bench: banco.txt en la Vita, H2_BANCO en el PC): la demostracion repite siempre los mismos combates.
+   El azar se fija al empezar cada combate y en cada paso de PARTIDA; por paso del motor no vale, porque en un paso del motor
+   caben de 0 a 4 de partida segun lo lento que vaya. Cada 300 pasos apunta donde estan los luchadores (deben coincidir). */
+int rt_bench; static uint32_t bench_n, bench_k;
+#ifdef __vita__
+#define blog vr_log
+#else
+#define blog h2_log
+#endif
+extern void blog(const char *, ...);
+extern uint64_t f_5604d80(uint32_t, uint32_t, uint32_t);
+static void bench_seed(uint32_t esp, uint32_t v) { uint32_t sp = (esp - 64u) & ~15u; ST32(sp, v); f_5604d80(sp - 4, 0, 0); }
+FN(5589ee0) { if (!rt_bench) return orig_5589ee0(esp, ecx, edx); bench_seed(esp, 20261207u + bench_k); set_real(LD32(esp + 4), 1); g_esp = esp + 4; return 0; }  /* randomize() */
+/* random_set_seed(): start_attract_mode pone la hora, que es lo que hacia distinto cada combate */
+FN(5589eb0) { if (!rt_bench) return orig_5589eb0(esp, ecx, edx); bench_seed(esp, 20261207u + bench_k); set_real(LD32(esp + 4), 0); g_esp = esp + 4; return 0; }
+/* rt_bench 2: la demostracion, 1 contra 1. Elemento de un array global: {.., filas} y en cada fila {largo, RValue *} */
+static uint32_t bench_elem(uint32_t esp, uint32_t id, uint32_t i) {
+    uint32_t g = LD32(D(0x604a8d8u)), rv = yyref(LD32(LD32(g) + 4), g, id, (esp - 256u) & ~15u);
+    uint32_t arr = rv && RV_KIND(rv) == 2 ? LD32(rv) : 0, f = arr ? LD32(arr + 4) : 0;
+    return f && i < LD32(f) ? LD32(f + 4) + 16 * i : 0;
+}
+FN(f0fb70) {  /* start_attract_mode */
+    if (!rt_bench) return orig_f0fb70(esp, ecx, edx);
+    bench_n = 0; bench_seed(esp, 20261207u + ++bench_k); blog("banco: combate %u%c", (unsigned)bench_k, 10);
+    uint64_t r = orig_f0fb70(esp, ecx, edx); uint32_t ge = g_esp;
+    static const uint32_t ID[4] = {0x1281, 0x12d3, 0x1277, 0x12c5};  /* player_connected, player_team, player_ai, player_select */
+    for (int v = 0; v < 4; v++) { blog("  %x:", (unsigned)ID[v]); for (uint32_t i = 0; i < 8; i++) { uint32_t e = bench_elem(esp, ID[v], i); if (e) blog(" %d", RV_KIND(e) ? -99 : (int)LDD(e)); } blog("%c", 10); }
+    if (rt_bench == 2) for (uint32_t i = 2; i <= 4; i += 2) { uint32_t e = bench_elem(esp, 0x1281, i); if (e && !RV_KIND(e)) set_real(e, 0); }
+    g_esp = ge; return r;
+}
+FN(2b536d0) {  /* NetworkAdvanceFrame: un paso de partida */
+    if (rt_bench && bench_k) {
+        uint32_t o = obj_find(3), k, in; if (o && LD32(o + 0x4C)) bench_n++; else bench_n = 0;  /* desde que hay luchadores */
+        bench_seed(esp, 20261207u + bench_k * 104729u + bench_n * 7919u);
+        if (bench_n && bench_n % 300 == 0) { blog("banco: combate %u paso %u:", (unsigned)bench_k, (unsigned)bench_n); for (k = LD32(o + 0x44); k && (in = LD32(k + 8)); k = LD32(k)) blog(" %d,%d", (int)LDF(in + 0xA0), (int)LDF(in + 0xA4)); blog("%c", 10); }
+    }
+    return orig_2b536d0(esp, ecx, edx);
+}
+
 #ifdef __vita__
 /* MemoryManager::Alloc(n, archivo, linea, a cero): hasta 512 bytes salen de siete listas de bloques iguales
    {.., .., primero, usados, libres} cada 0x14 bytes. Sin bloques libres, la original reserva mas. */

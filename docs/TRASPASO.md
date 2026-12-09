@@ -37,6 +37,41 @@ Para medir: `work/medir.sh <vpk de la tarjeta | ->` y `work/tmp/pasos.py <regist
 
 **08-12:** `with` y `__with_sync` más rápidos en `rt_engine.c` (comparados en el PC; en la Vita, sin ganancia medible: 12,8 → 12,9 ms por paso de mediana). Ojo: un `return` dentro de un `with` suelta su tabla con `YYFree` (`5558eb0`), no con el fin del `with`; `with_own` lo cubre.
 
+**08-12, `-O2` adoptada (✅ medida dos veces en la .42, 444 MHz) [CPU-bound].** Con `banco.txt` en `ux0:data/rivals/` la demostración repite los mismos combates de 4 entre pruebas, y así se compara de verdad (`AdvanceGameFrame` por paso, combates 1–5, con cronómetros):
+
+| Objetos | ms por paso | imágenes/s |
+|---|---|---|
+| `all_o3` (GML con `-Os`) | 12,22 | 19,5 |
+| `-Os -freorder-blocks-algorithm=stc` sobre `cold.py` | 12,17 | 20,8 |
+| `all_o3` con los 1836 archivos usados enlazados juntos (`HOT=`) | 12,21 | 19,4 |
+| **`all_o4`: esos 1836 con `cold.py` y `-O2`** | **11,34 y 11,35** | **23,8** |
+
+Cuesta 7 MiB más de código. Se rehace con `tools/build_hot.py`. `-freorder-blocks-and-partition` no existe en arm-vita-eabi: el código frío no se aparta, solo se reordena. Juntar o encoger el código no da nada, así que la sospecha de la caché de instrucciones pierde fuerza. Los peores tramos con `all_o4` siguen en 15–17 ms por paso.
+
+**08-12, 1 contra 1 (✅ medido en la .42, 444 MHz; máquina contra máquina, sin sonido).** `banco.txt` que empiece por `2` (en el PC, `H2_BANCO=2`) deja la demostración en los jugadores 1 y 3:
+
+| | 1 contra 1 | 4 luchadores |
+|---|---|---|
+| imágenes/s (mediana) | 45,9 | 24,6 |
+| paso de partida (mediana) | 4,9 ms | 10,8 ms |
+| pasos de partida por segundo | 58,5 | 53,4 |
+
+- Por imagen, en 1 contra 1: lógica 9,7 ms, dibujo de GML 4,9, motor 2,2, órdenes 0,9 y **4,4 de espera**.
+- Dos imágenes en la cola en vez de una: sin ganancia (45,7). Descartado.
+- En muchos tramos el hilo de dibujo no para nunca (5,5 ms trabajando y 16 presentando, 45 imágenes/s). Con los tres búferes de vitaGL, eso apunta a **[GPU-bound]**, sin medir aún el tiempo de GPU. Los combates de 4 siguen [CPU-bound] (el hilo de dibujo está parado casi todo el tiempo).
+- A otro núcleo solo se pueden pasar 1,5–2,5 ms por imagen (órdenes y parte del motor).
+- Candidatas a nativo: `get_sword_spr` (2,3–2,8 ms por imagen con Clairen) y `get_ingame_sprite` (al cargar, hasta 4,4): cadenas larguísimas de comparaciones.
+- Nombres de las variables de GML: 7697 pares {nombre, id} en el `.exe`, desplazamiento 0x5b9b1d8.
+
+⚠️ Agente: no repite una subida idéntica aunque el archivo se haya borrado, y rechaza pisar uno cambiado sin `--overwrite`. Comprobar el contenido bajándolo.
+
+**08-12, GPU en 1 contra 1 (✅ en la .42): de 45,8 a 57,5 imágenes/s de mediana, mismos combates.** Confirmado que era [GPU-bound]: 19–22 ms por imagen (cronómetro nuevo, `EXP=1 build.sh`: cada escena avisa al acabar y `vr_gpu_dump` lo reparte por superficie). Los 4 borrados por imagen de las superficies del humo (1024×768), casi siempre vacías ya, se saltan; además ahorran volver a entrar en la escena principal.
+- Lo que queda en la GPU: ~13 ms en 960×540, sobre todo los fondos (varias capas con mezcla mayores que la pantalla). Idea: marcar qué trozos de cada página son opacos o transparentes, y pintar los opacos sin mezcla.
+- Intercambiar la escena con su copia en vez de copiarla: no vale tal cual, el juego vuelve a pintar esa superficie sin borrarla.
+- Los tramos que siguen por debajo de 50 son [CPU-bound].
+- Los tiempos de GPU del título (16,7) incluyen la espera a la pantalla: no son trabajo.
+- Combate de 4: sin medir con este cambio.
+
 **PC de trabajo (`D:\Proyectos\RivalsVita`):** ya compila el VPK y el arnés de PC, con VitaSDK en `C:\vitasdk` y MSYS2 MINGW32. `SOLO_ENLACE=1 bash tools/h2/build.sh` enlaza sin mirar los 4471 objetos. El 08-12 la .42 rechazaba el certificado de esta PC (`unknown ca`): es intermitente: tras emparejarla volvió a pasar un rato y luego se arregló solo. Reintentar antes de volver a emparejar.
 
 ## Lo hecho, en orden
@@ -58,7 +93,7 @@ Para medir: `work/medir.sh <vpk de la tarjeta | ->` y `work/tmp/pasos.py <regist
 1. Mirar qué funciones del motor siguen arriba en un combate. Candidatas sin versión nativa: `f_554b070`, `f_554bc00` y `f_554be80` (leer y escribir `x`, `y`, `image_index`...), `f_554bc80`, `f_55442e0` y `f_55522e0`.
 2. Menús: `draw` gasta 22–30 ms por dibujo.
 3. 1 contra 1 con rival y modos de más de 10 personajes, sin medir. La RAM va justa: en un combate de 4 se usa toda, también la contigua.
-4. Que `banco.txt` repita siempre el mismo combate (aún no lo consigue).
+4. ✔ `banco.txt` (Vita) y `H2_BANCO=1` (PC) repiten siempre los mismos combates (🖥️ 08-12; en la Vita, sin probar): el juego ponía la hora como semilla al empezar cada demo.
 5. Sonido, sticks, L, R y △ sin probar. Red entre Vitas: al final del proyecto.
 
 ## Montar la otra PC
