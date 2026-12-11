@@ -94,12 +94,13 @@ void vr_prof_dump(uint32_t frames) {
     for (int i = 0; i < 5; i++) { vr_log(" %s %.1f", W[i], ms * count[i] / t); count[i] = 0; }
     extern uint32_t vr_pool_used(void); extern uint32_t g_memo_n[3], g_text_n[3];
     { extern uint32_t vr_q_us[2]; vr_log(" | hilo de dibujo: parado %.1f, trabajando %.1f, presentando %.1f", vr_q_us[0] / 1000.0 / f, ms - (vr_q_us[0] + vr_q_us[1]) / 1000.0 / f, vr_q_us[1] / 1000.0 / f); vr_q_us[0] = vr_q_us[1] = 0; }
-    { extern void vr_opt_rates(unsigned *, unsigned *); unsigned a, b; vr_opt_rates(&a, &b); vr_log(" | %u pasos y %u dibujos por segundo", a, b); }
+    { extern void vr_opt_rates(unsigned *, unsigned *); unsigned a, b; vr_opt_rates(&a, &b); vr_log(" | %u pasos y %u dibujos por segundo", a, b); extern unsigned rt_adv_done, rt_adv_lost; vr_log(" | partida: %.1f pasos por segundo, %.1f perdidos", rt_adv_done * 1e6 / (now - last), rt_adv_lost * 1e6 / (now - last)); rt_adv_done = rt_adv_lost = 0; extern unsigned rt_hud_redo, rt_hud_reuse; if (rt_hud_redo + rt_hud_reuse) vr_log(" | HUD: %u rehechos, %u reusados", rt_hud_redo, rt_hud_reuse); rt_hud_redo = rt_hud_reuse = 0; }
     vr_log("; juego = logica %.1f + dibujo %.1f + motor %.1f", ms * kind[0] / t, ms * kind[1] / t, ms * kind[2] / t); kind[0] = kind[1] = kind[2] = 0;
     vr_log("; textos %u reutilizados, %u completos, %u transparentes", (unsigned)g_text_n[0] / f, (unsigned)g_text_n[1] / f, (unsigned)g_text_n[2] / f); memset(g_text_n, 0, sizeof g_text_n);
     vr_log("; heap %u KiB; mando: %u recordados, %u calculados, %u sin recordar\n", (unsigned)(vr_pool_used() >> 10),
            (unsigned)g_memo_n[0], (unsigned)g_memo_n[1], (unsigned)g_memo_n[2]);
     { extern uint32_t g_memo_dbg[4]; vr_log("  mando sin recordar: argc %u, tipo %u, resultado %u, valor %d\n", (unsigned)g_memo_dbg[0], (unsigned)g_memo_dbg[1], (unsigned)g_memo_dbg[2], (int)g_memo_dbg[3]); }
+    { extern void vr_snd_dump(uint32_t); vr_snd_dump(f); }
     clocks(); raise_clocks();
     { extern uint32_t vr_ops[16][2]; static const char *const O[] = {"", "soltar", "subir", "destino", "textura", "vista", "recorte", "raster", "mezcla", "muestreo", "topo", "borrar", "dibujar", "presentar", "cambios de destino", "dibujos lentos"};
       vr_log("  ordenes:"); for (int i = 1; i < 16; i++) { if (vr_ops[i][0]) vr_log(" %s %.1f (%.2f ms)", O[i], (double)vr_ops[i][0] / f, vr_ops[i][1] / 1000.0 / f); vr_ops[i][0] = vr_ops[i][1] = 0; } vr_log("\n"); }
